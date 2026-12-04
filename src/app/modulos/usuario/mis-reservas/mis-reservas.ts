@@ -45,6 +45,40 @@ export class MisReservasComponent implements OnInit {
     }
   }
 
+  private esReservaExpirada(estado: string, fechaLimiteStr?: string, fechaReservaStr?: string, ahoraMs: number = Date.now()): boolean {
+    if (String(estado || '').toUpperCase() !== 'PENDIENTE') return false;
+
+    if (fechaLimiteStr) {
+      const limiteMs = new Date(fechaLimiteStr).getTime();
+      if (!isNaN(limiteMs) && limiteMs <= ahoraMs) return true;
+    }
+
+    if (fechaReservaStr) {
+      const reservaMs = new Date(fechaReservaStr).getTime();
+      if (!isNaN(reservaMs) && (reservaMs + 24 * 60 * 60 * 1000) <= ahoraMs) return true;
+    }
+
+    return false;
+  }
+
+  private limpiarCacheLocalReserva(idReserva: number, codigoReserva: string): void {
+    try {
+      const asientos = JSON.parse(localStorage.getItem('app_asientos_por_reserva') || '{}');
+      delete asientos[idReserva];
+      delete asientos[codigoReserva];
+      localStorage.setItem('app_asientos_por_reserva', JSON.stringify(asientos));
+
+      const clases = JSON.parse(localStorage.getItem('app_clases_por_reserva') || '{}');
+      delete clases[idReserva];
+      delete clases[codigoReserva];
+      localStorage.setItem('app_clases_por_reserva', JSON.stringify(clases));
+
+      const carrito = JSON.parse(localStorage.getItem('app_carrito_vuelos') || '[]');
+      const carritoFiltrado = carrito.filter((c: any) => Number(c.idReserva) !== idReserva);
+      localStorage.setItem('app_carrito_vuelos', JSON.stringify(carritoFiltrado));
+    } catch {}
+  }
+
   cargarReservas(): void {
     if (!this.idUsuario) {
       this.cargando = false;
@@ -85,6 +119,7 @@ export class MisReservasComponent implements OnInit {
         }
 
         const ahoraMs = Date.now();
+        const expiradasParaEliminar: Array<{ idReserva: number; codigo: string }> = [];
 
         this.reservas = lista
           .map((r: any) => {
@@ -162,16 +197,19 @@ export class MisReservasComponent implements OnInit {
             const destinoStr = v.destino || v.ciudadDestino || '-';
             const tipoVueloStr = v.tipoVuelo || v.tipo_vuelo || v.tipo || this.inferirTipoVuelo(origenStr, destinoStr);
             const estadoVuelo = String(v.estado || v.estado_vuelo || 'Programado').toUpperCase();
+            const estadoReserva = String(r.estado || 'PENDIENTE').toUpperCase();
+            const fechaReserva = r.fecha_reserva || r.fechaReserva;
+            const fechaLimite = r.fecha_limite_pago || r.fechaLimitePago;
 
             return {
               idReserva: idReservaReal,
               idVuelo: idVueloReal,
               codigo: codigoReservaReal,
               monto: montoTotal,
-              estado: String(r.estado || 'PENDIENTE').toUpperCase(),
+              estado: estadoReserva,
               estadoVuelo,
-              fechaReserva: r.fecha_reserva || r.fechaReserva,
-              fechaLimite: r.fecha_limite_pago || r.fechaLimitePago,
+              fechaReserva,
+              fechaLimite,
               cantidadPasajeros: cantidadReal,
               clase: claseNorm,
               tipoVuelo: tipoVueloStr,
@@ -185,8 +223,16 @@ export class MisReservasComponent implements OnInit {
               fechaLlegada: fechaLlegadaISO
             };
           })
-          // Excluir vuelos ya realizados o cuya hora de llegada/salida ya pasó
           .filter((item: any) => {
+            // 1. Si es una reserva PENDIENTE cuyo plazo de 24 horas expiró, eliminarla y quitarla de la vista
+            if (this.esReservaExpirada(item.estado, item.fechaLimite, item.fechaReserva, ahoraMs)) {
+              if (item.idReserva > 0) {
+                expiradasParaEliminar.push({ idReserva: item.idReserva, codigo: item.codigo });
+              }
+              return false;
+            }
+
+            // 2. Excluir vuelos ya realizados o cuya hora de llegada/salida ya pasó
             if (item.estadoVuelo === 'REALIZADO') return false;
 
             const fechaRefMs = new Date(item.fechaLlegada || item.fechaSalida).getTime();
@@ -196,6 +242,12 @@ export class MisReservasComponent implements OnInit {
 
             return true;
           });
+
+        // Ejecutar eliminación real en backend/caché de cualquier reserva expirada detectada
+        for (const exp of expiradasParaEliminar) {
+          this.limpiarCacheLocalReserva(exp.idReserva, exp.codigo);
+          this.reservaService.cancelarReserva(exp.idReserva).pipe(catchError(() => of(null))).subscribe();
+        }
 
         this.cargando = false;
         this.cdr.detectChanges();
@@ -325,6 +377,15 @@ export class MisReservasComponent implements OnInit {
   }
 
   pagarReserva(r: any): void {
+    if (this.esReservaExpirada(r.estado, r.fechaLimite, r.fechaReserva)) {
+      this.mensajeError = 'Esta reserva superó las 24 horas y expiró automáticamente.';
+      this.limpiarCacheLocalReserva(r.idReserva, r.codigo);
+      this.reservaService.cancelarReserva(r.idReserva).pipe(catchError(() => of(null))).subscribe();
+      this.reservas = this.reservas.filter(item => item.idReserva !== r.idReserva);
+      this.cdr.detectChanges();
+      return;
+    }
+
     try {
       const itemCarrito = {
         idReserva: r.idReserva,
