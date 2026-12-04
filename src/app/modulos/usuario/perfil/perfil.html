@@ -9,7 +9,7 @@
   <div class="alert alert-success" *ngIf="mensajeExito">✅ {{ mensajeExito }}</div>
   <div class="alert alert-error" *ngIf="mensajeError">⚠️ {{ mensajeError }}</div>
 
-  <!-- 🟢 CONTENEDOR DE LOS 3 BANNERS GRANDES Y LLAMATIVOS -->
+  <!-- CONTENEDOR DE BANNERS -->
   <div class="wallet-banner-container">
     
     <!-- BANNER 1: Billetera Virtual -->
@@ -24,7 +24,7 @@
       <span class="wallet-arrow">➔</span>
     </button>
 
-    <!-- BANNER 2: Mis Reservas de Vuelos (Redirección directa a /mis-reservas) -->
+    <!-- BANNER 2: Mis Vuelos -->
     <button type="button" class="btn-wallet-banner" routerLink="/mis-reservas">
       <div class="wallet-banner-content">
         <div class="icon-wrapper">
@@ -38,7 +38,32 @@
       <span class="wallet-arrow">➔</span>
     </button>
 
-    <!-- BANNER 3: Datos de Perfil (Desplegable) -->
+    <!-- BANNER 3: Suscripción al Boletín de Noticias -->
+    <button type="button"
+            class="btn-wallet-banner"
+            *ngIf="usuarioActual.rol === 'CLIENTE'"
+            [disabled]="actualizandoSuscripcion"
+            (click)="alternarSuscripcionBoletin()">
+      <div class="wallet-banner-content">
+        <span class="wallet-icon">{{ suscritoNoticiasEdit ? '🔔' : '🔕' }}</span>
+        <div class="wallet-text">
+          <span class="wallet-title">
+            Boletín de Noticias y Promociones
+            <span [style.color]="suscritoNoticiasEdit ? '#15803D' : '#6b7280'" style="font-size: 13px; margin-left: 8px;">
+              ({{ suscritoNoticiasEdit ? 'Suscrito ✓' : 'No suscrito' }})
+            </span>
+          </span>
+          <span class="wallet-subtitle">
+            {{ suscritoNoticiasEdit ? 'Haz clic para cancelar tu suscripción al muro de noticias' : 'Haz clic para suscribirte y ver las promociones de nuevos vuelos' }}
+          </span>
+        </div>
+      </div>
+      <span class="wallet-arrow" style="font-size: 13px; font-weight: 700;">
+        {{ actualizandoSuscripcion ? '...' : (suscritoNoticiasEdit ? 'Cancelar' : 'Suscribirme') }}
+      </span>
+    </button>
+
+    <!-- BANNER 4: Datos de Perfil (Desplegable) -->
     <button type="button" 
             class="btn-wallet-banner" 
             [class.active-banner]="seccionActiva === 'perfil'"
@@ -123,7 +148,6 @@
               placeholder="Escribe una ciudad..."
               required
             >
-            <!-- Menú desplegable dinámico -->
             <ul class="lista-lugares" *ngIf="lugares.length > 0">
               <li *ngFor="let lugar of lugares" (click)="seleccionarLugar(lugar)">
                 {{ lugar }}
@@ -157,6 +181,14 @@
           <div class="form-group full-width">
             <label for="address">Dirección de Facturación *</label>
             <input type="text" id="address" [(ngModel)]="direccionEdit" name="address" required>
+          </div>
+
+          <!-- Checkbox de Suscripción dentro del formulario -->
+          <div class="form-group full-width" *ngIf="usuarioActual.rol === 'CLIENTE'">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: #521E89;">
+              <input type="checkbox" [(ngModel)]="suscritoNoticiasEdit" name="suscritoNoticiasEdit" style="accent-color: #521E89;">
+              Suscrito al boletín de noticias y promociones
+            </label>
           </div>
 
           <!-- Nueva Contraseña (EDITABLE) -->

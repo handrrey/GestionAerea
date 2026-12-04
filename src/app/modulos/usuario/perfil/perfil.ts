@@ -23,27 +23,23 @@ import { MisReservasComponent } from '../mis-reservas/mis-reservas';
   styleUrls: ['./perfil.css']
 })
 export class PerfilComponent implements OnInit {
-  // 1. Modelos de datos
-  usuarioActual: Usuario | null = null;
-
-  // Control de despliegue de secciones ('ninguna' | 'reservas' | 'perfil')
+  usuarioActual: any = null;
   seccionActiva: 'ninguna' | 'reservas' | 'perfil' = 'ninguna';
 
-  // 2. Estado de los campos editables
   emailEdit: string = '';
   direccionEdit: string = '';
   imagenPreview: string | null = null;
   passwordNueva: string = '';
   confirmarPassword: string = '';
+  suscritoNoticiasEdit: boolean = false;
+  actualizandoSuscripcion: boolean = false;
 
-  // 3. Estado de la interfaz y validaciones
   mensajeExito: string = '';
   mensajeError: string = '';
   fechaMinima: string = '';
   fechaMaxima: string = '';
   lugarValidado: string = '';
 
-  // 4. Variables para la búsqueda reactiva
   lugares: string[] = [];
   buscadorLugares = new Subject<string>();
 
@@ -63,8 +59,6 @@ export class PerfilComponent implements OnInit {
     this.configurarBuscadorUbicaciones();
   }
 
-  // --- CONTROL DE BANNERS DESPLEGABLES ---
-
   toggleSeccion(seccion: 'reservas' | 'perfil'): void {
     if (this.seccionActiva === seccion) {
       this.seccionActiva = 'ninguna';
@@ -75,8 +69,6 @@ export class PerfilComponent implements OnInit {
     this.mensajeExito = '';
     this.cdr.detectChanges();
   }
-
-  // --- CONFIGURACIONES INICIALES ---
 
   private configurarLimitesFecha(): void {
     const hoy = new Date();
@@ -110,8 +102,6 @@ export class PerfilComponent implements OnInit {
     });
   }
 
-  // --- OBTENCIÓN DE DATOS ---
-
   cargarDatosUsuario(): void {
     this.usuarioActual = this.authService.obtenerUsuarioActual();
 
@@ -119,6 +109,10 @@ export class PerfilComponent implements OnInit {
       this.router.navigate(['/inicio-sesion']);
       return;
     }
+
+    this.suscritoNoticiasEdit = Boolean(
+      this.usuarioActual.suscritoNoticias ?? this.usuarioActual.suscrito_noticias
+    );
 
     this.authService.obtenerPerfilUsuario(this.usuarioActual.id_usuario).subscribe({
       next: (usuarioMapeado) => {
@@ -137,6 +131,9 @@ export class PerfilComponent implements OnInit {
         this.imagenPreview = usuarioMapeado.imagenUrl || null;
         this.emailEdit = usuarioMapeado.email || '';
         this.lugarValidado = this.usuarioActual.lugarNacimiento || '';
+        this.suscritoNoticiasEdit = Boolean(
+          usuarioMapeado.suscritoNoticias ?? usuarioMapeado.suscrito_noticias
+        );
 
         this.cdr.detectChanges();
       },
@@ -148,7 +145,33 @@ export class PerfilComponent implements OnInit {
     });
   }
 
-  // --- MANEJADORES DE EVENTOS DE LA VISTA ---
+  alternarSuscripcionBoletin(): void {
+    if (!this.usuarioActual || this.actualizandoSuscripcion) return;
+
+    const nuevoEstado = !this.suscritoNoticiasEdit;
+    this.actualizandoSuscripcion = true;
+    this.mensajeError = '';
+    this.mensajeExito = '';
+
+    this.authService.actualizarSuscripcionNoticias(nuevoEstado).subscribe({
+      next: () => {
+        this.suscritoNoticiasEdit = nuevoEstado;
+        this.usuarioActual.suscritoNoticias = nuevoEstado;
+        this.usuarioActual.suscrito_noticias = nuevoEstado;
+        this.actualizandoSuscripcion = false;
+        this.mensajeExito = nuevoEstado
+          ? '¡Te has suscrito al boletín de noticias y promociones!'
+          : 'Has cancelado tu suscripción al boletín de noticias.';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error al actualizar suscripción:', err);
+        this.actualizandoSuscripcion = false;
+        this.mensajeError = 'No se pudo actualizar tu suscripción al boletín.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   alEscribirLugar(texto: string): void {
     if (texto !== this.lugarValidado) {
@@ -182,8 +205,6 @@ export class PerfilComponent implements OnInit {
       reader.readAsDataURL(archivo);
     }
   }
-
-  // --- LÓGICA DE GUARDADO Y VALIDACIONES ---
 
   guardarCambios(): void {
     this.mensajeExito = '';
@@ -227,7 +248,7 @@ export class PerfilComponent implements OnInit {
     if (!this.validarFechaNacimiento()) return;
     if (!this.validarLugarNacimiento()) return;
 
-    const payloadBackend: Partial<Usuario> = {
+    const payloadBackend: any = {
       nombres: nombresLimpios,
       apellidos: apellidosLimpios,
       usuario: usuarioLimpio,
@@ -235,7 +256,8 @@ export class PerfilComponent implements OnInit {
       lugarNacimiento: this.usuarioActual.lugarNacimiento,
       genero: this.usuarioActual.genero,
       direccionFacturacion: direccionLimpiada,
-      imagenUrl: this.imagenPreview || undefined
+      imagenUrl: this.imagenPreview || undefined,
+      suscritoNoticias: this.suscritoNoticiasEdit
     };
 
     const passRawNueva = this.passwordNueva || '';
@@ -314,8 +336,6 @@ export class PerfilComponent implements OnInit {
     this.mensajeExito = '';
     this.seccionActiva = 'ninguna';
   }
-
-  // --- FUNCIONES AUXILIARES DE VALIDACIÓN ---
 
   private validarFechaNacimiento(): boolean {
     if (!this.usuarioActual) return false;

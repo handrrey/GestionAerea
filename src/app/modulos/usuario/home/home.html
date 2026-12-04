@@ -108,6 +108,30 @@
   </form>
 </div>
 
+<!-- Banner de Suscripción para Clientes Registrados que aún no están suscritos -->
+<section class="catalog-section" *ngIf="esClienteAutenticado && !clienteSuscrito">
+  <div style="background: linear-gradient(135deg, #f5edff, #ede2ff); border: 1px solid #AC6EEF; border-radius: 16px; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <h2 style="margin: 0 0 6px; color: #521E89; font-size: 20px;">🔔 ¿Quieres enterarte de nuevos vuelos y promociones?</h2>
+      <p style="margin: 0; color: #4b5563; font-size: 14px;">
+        Activa tu suscripción al boletín de noticias para desbloquear el muro con los últimos vuelos publicados.
+      </p>
+    </div>
+    <button
+      type="button"
+      [disabled]="procesandoSuscripcion"
+      (click)="cambiarSuscripcionNoticias(true)"
+      style="background: #521E89; color: #fff; border: none; padding: 12px 22px; border-radius: 12px; font-weight: 700; cursor: pointer; font-size: 14px;">
+      {{ procesandoSuscripcion ? 'Suscribiendo...' : '🔔 Suscribirme al boletín de noticias' }}
+    </button>
+  </div>
+</section>
+
+<!-- Mensaje de confirmación de suscripción -->
+<div *ngIf="mensajeSuscripcion" style="max-width: 1140px; margin: 16px auto 0; padding: 12px 18px; background: #f3e8ff; border: 1px solid #AC6EEF; color: #521E89; border-radius: 10px; font-weight: 600;">
+  {{ mensajeSuscripcion }}
+</div>
+
 <!-- Noticias y Promociones (Últimos 6 vuelos generados vigentes — Solo Visitantes y Clientes Suscritos) -->
 <section class="catalog-section" *ngIf="mostrarNoticiasYPromociones">
   <div class="section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
@@ -117,9 +141,19 @@
         Nuevos vuelos disponibles recién agregados a nuestra programación
       </p>
     </div>
-    <a routerLink="/buscar-vuelos-parametrizados" style="color: #763CB4; font-weight: 600; font-size: 14px; text-decoration: none;">
-      Ver todos los vuelos disponibles ➔
-    </a>
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+      <button
+        *ngIf="esClienteAutenticado && clienteSuscrito"
+        type="button"
+        [disabled]="procesandoSuscripcion"
+        (click)="cambiarSuscripcionNoticias(false)"
+        style="background: transparent; border: 1px solid #AC6EEF; color: #521E89; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+        🔕 Cancelar suscripción
+      </button>
+      <a routerLink="/buscar-vuelos-parametrizados" style="color: #763CB4; font-weight: 600; font-size: 14px; text-decoration: none;">
+        Ver todos los vuelos disponibles ➔
+      </a>
+    </div>
   </div>
 
   <div *ngIf="cargandoVuelosRecientes" style="text-align: center; padding: 24px; color: #521E89; font-weight: 600;">

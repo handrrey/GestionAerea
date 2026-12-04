@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { VuelosService } from '../../../nucleo/servicios/vuelos';
+import { AutenticacionService } from '../../../nucleo/servicios/autenticacion';
 import { Vuelo } from '../../../nucleo/modelos/vuelos.model';
 
 @Component({
@@ -17,6 +18,7 @@ export class HomeComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private vuelosService = inject(VuelosService);
+  private authService = inject(AutenticacionService);
 
   ciudadesOrigen: string[] = [
     'Pereira (PEI)', 'Bogotá (BOG)', 'Medellín (MDE)', 'Cali (CLO)', 'Cartagena (CTG)'
@@ -37,7 +39,12 @@ export class HomeComponent implements OnInit {
 
   mensajeError: string = '';
 
-  // Estado para Noticias y Promociones (últimos 6 vuelos generados vigentes)
+  // Estado para Noticias y Promociones y botón de suscripción
+  esClienteAutenticado: boolean = false;
+  clienteSuscrito: boolean = false;
+  procesandoSuscripcion: boolean = false;
+  mensajeSuscripcion: string = '';
+
   mostrarNoticiasYPromociones: boolean = false;
   cargandoVuelosRecientes: boolean = false;
   vuelosRecientes: Vuelo[] = [];
@@ -49,65 +56,86 @@ export class HomeComponent implements OnInit {
     }
   }
 
-  /**
-   * Determina si el usuario actual puede ver "Noticias y Promociones":
-   * - Visitantes (sin sesión o rol VISITANTE) -> SÍ
-   * - Clientes suscritos a noticias y promociones -> SÍ
-   * - Clientes no suscritos o roles administrativos -> NO
-   */
   private evaluarPermisoNoticias(): void {
     try {
       const sesionStr = localStorage.getItem('app_usuario_actual');
       if (!sesionStr) {
-        // Usuario visitante sin sesión iniciada
+        this.esClienteAutenticado = false;
+        this.clienteSuscrito = false;
         this.mostrarNoticiasYPromociones = true;
         return;
       }
 
       const usuario = JSON.parse(sesionStr);
       const rol = String(usuario.rol || 'VISITANTE').toUpperCase().trim();
+      const uid = usuario.id_usuario || usuario.idUsuario;
 
-      if (rol === 'VISITANTE' || !usuario.id_usuario && !usuario.idUsuario) {
+      if (rol === 'VISITANTE' || !uid) {
+        this.esClienteAutenticado = false;
+        this.clienteSuscrito = false;
         this.mostrarNoticiasYPromociones = true;
         return;
       }
 
       if (rol === 'ADMIN' || rol === 'ROOT') {
+        this.esClienteAutenticado = false;
+        this.clienteSuscrito = false;
         this.mostrarNoticiasYPromociones = false;
         return;
       }
 
-      // Verificar si el cliente seleccionó suscribirse a promociones y noticias
+      this.esClienteAutenticado = true;
+
       const suscritoFlag =
         usuario.suscritoNoticias ??
         usuario.suscrito_noticias ??
         usuario.recibirNoticias ??
-        usuario.recibir_noticias ??
-        usuario.recibirPromociones ??
-        usuario.recibir_promociones ??
-        usuario.promociones ??
-        usuario.noticias;
+        usuario.recibir_noticias;
 
-      // Respaldo adicional en localStorage por ID o correo si se guardó desde el perfil/registro
-      const uid = usuario.id_usuario || usuario.idUsuario;
-      const respaldoSuscripcion = uid
-        ? localStorage.getItem(`app_suscripcion_noticias_${uid}`)
-        : null;
+      const respaldoSuscripcion = localStorage.getItem(`app_suscripcion_noticias_${uid}`);
 
-      this.mostrarNoticiasYPromociones =
+      this.clienteSuscrito =
         suscritoFlag === true ||
         suscritoFlag === 1 ||
         suscritoFlag === 'true' ||
         respaldoSuscripcion === 'true';
+
+      this.mostrarNoticiasYPromociones = this.clienteSuscrito;
     } catch (e) {
       console.error('Error al evaluar suscripción a noticias:', e);
       this.mostrarNoticiasYPromociones = true;
     }
   }
 
-  /**
-   * Obtiene los vuelos reales, descarta los ya realizados/vencidos y toma los últimos 6 generados
-   */
+  cambiarSuscripcionNoticias(suscribir: boolean): void {
+    if (!this.esClienteAutenticado || this.procesandoSuscripcion) return;
+
+    this.procesandoSuscripcion = true;
+    this.mensajeSuscripcion = '';
+
+    this.authService.actualizarSuscripcionNoticias(suscribir).subscribe({
+      next: () => {
+        this.procesandoSuscripcion = false;
+        this.clienteSuscrito = suscribir;
+        this.mostrarNoticiasYPromociones = suscribir;
+        this.mensajeSuscripcion = suscribir
+          ? '✅ ¡Suscripción activada! Ahora puedes ver las noticias y promociones de nuevos vuelos.'
+          : 'Has cancelado tu suscripción al boletín de noticias.';
+
+        if (suscribir && this.vuelosRecientes.length === 0) {
+          this.cargarUltimosVuelosGenerados();
+        }
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error al cambiar suscripción desde Home:', err);
+        this.procesandoSuscripcion = false;
+        this.mensajeError = 'No se pudo actualizar la suscripción en este momento.';
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   cargarUltimosVuelosGenerados(): void {
     this.cargandoVuelosRecientes = true;
     this.cdr.detectChanges();
@@ -146,20 +174,16 @@ export class HomeComponent implements OnInit {
             };
           })
           .filter((v: any) => {
-            // 1. Solo vuelos en estado Programado
             const esProgramado = String(v.estado || '').toLowerCase() === 'programado';
             if (!esProgramado) return false;
 
-            // 2. Quitar automáticamente cuando se cumpla su tiempo de haber sido realizados
             if (!v.fecha) return false;
             const fechaHoraSalidaMs = new Date(`${v.fecha}T${v.horaVuelo || '23:59'}:00`).getTime();
             if (isNaN(fechaHoraSalidaMs)) return false;
 
             return fechaHoraSalidaMs > ahoraMs;
           })
-          // 3. Ordenar por los últimos generados (ID más alto primero)
           .sort((a: any, b: any) => Number(b.id) - Number(a.id))
-          // 4. Mostrar únicamente los últimos 6 generados
           .slice(0, 6);
 
         this.vuelosRecientes = vuelosVigentes;
@@ -175,11 +199,6 @@ export class HomeComponent implements OnInit {
     });
   }
 
-  /**
-   * Al pulsar en un vuelo de Noticias y Promociones:
-   * - Si es cliente registrado, lo lleva directo a Compra/Reserva con ese vuelo.
-   * - Si es visitante, lo lleva a Búsqueda Avanzada filtrado por ese origen y destino.
-   */
   verDetalleOReservarVuelo(vuelo: Vuelo): void {
     try {
       const sesionStr = localStorage.getItem('app_usuario_actual');

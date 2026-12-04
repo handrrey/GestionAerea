@@ -122,7 +122,7 @@ export class PerfilAdminComponent implements OnInit {
         this.direccionEdit = usuarioMapeado.direccionFacturacion || '';
         this.imagenPreview = usuarioMapeado.imagenUrl || null;
         
-        this.lugarValidado = this.usuarioActual.lugarNacimiento || '';
+        this.lugarValidado = this.usuarioActual?.lugarNacimiento || '';
 
         this.cdr.detectChanges();
       },
