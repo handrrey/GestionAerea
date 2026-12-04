@@ -2,8 +2,11 @@
   <div class="recovery-card">
     <div class="icon-container">🔑</div>
     <h1 class="title">¿Olvidaste tu clave?</h1>
-    <p class="subtitle">
-      Ingresa tu correo electrónico registrado y te enviaremos las instrucciones para restablecer tu contraseña.
+    <p class="subtitle" *ngIf="paso === 1">
+      Ingresa tu correo electrónico registrado y te enviaremos un código de verificación para restablecer tu contraseña.
+    </p>
+    <p class="subtitle" *ngIf="paso === 2">
+      Ingresa el código de 6 dígitos enviado a <strong>{{ correo }}</strong> y define tu nueva contraseña.
     </p>
 
     <!-- Alerta de Error -->
@@ -14,9 +17,15 @@
     <!-- Alerta de Éxito -->
     <div *ngIf="mensajeExito" class="alerta-exito">
       {{ mensajeExito }}
+      <div *ngIf="previewCorreoUrl" style="margin-top: 8px;">
+        <a [href]="previewCorreoUrl" target="_blank" rel="noopener" style="color: #521E89; font-weight: 700; text-decoration: underline;">
+          📩 Abrir vista previa del correo enviado
+        </a>
+      </div>
     </div>
 
-    <form (ngSubmit)="alEnviar()">
+    <!-- PASO 1: Solicitar código -->
+    <form *ngIf="paso === 1" (ngSubmit)="alEnviar()">
       <div class="form-group">
         <label for="correo">Correo electrónico</label>
         <input 
@@ -29,7 +38,57 @@
         />
       </div>
 
-      <button type="submit" class="btn-submit">ENVIAR ENLACE</button>
+      <button type="submit" class="btn-submit" [disabled]="cargando">
+        {{ cargando ? 'ENVIANDO...' : 'ENVIAR CÓDIGO' }}
+      </button>
+    </form>
+
+    <!-- PASO 2: Verificar código y guardar nueva contraseña -->
+    <form *ngIf="paso === 2" (ngSubmit)="alRestablecerClave()">
+      <div class="form-group">
+        <label for="codigo">Código de verificación (6 dígitos)</label>
+        <input 
+          type="text" 
+          id="codigo" 
+          [(ngModel)]="codigo" 
+          name="codigo" 
+          maxlength="6"
+          placeholder="ej. 482910" 
+          required 
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="nuevaContrasena">Nueva contraseña</label>
+        <input 
+          type="password" 
+          id="nuevaContrasena" 
+          [(ngModel)]="nuevaContrasena" 
+          name="nuevaContrasena" 
+          placeholder="Mín. 8 caracteres, 1 letra y 1 número" 
+          required 
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="confirmarContrasena">Confirmar nueva contraseña</label>
+        <input 
+          type="password" 
+          id="confirmarContrasena" 
+          [(ngModel)]="confirmarContrasena" 
+          name="confirmarContrasena" 
+          placeholder="••••••••" 
+          required 
+        />
+      </div>
+
+      <button type="submit" class="btn-submit" [disabled]="cargando">
+        {{ cargando ? 'ACTUALIZANDO...' : 'RESTABLECER CONTRASEÑA' }}
+      </button>
+
+      <button type="button" (click)="volverAPaso1()" style="margin-top: 10px; background: transparent; border: none; color: #763CB4; font-weight: 600; cursor: pointer;">
+        Cambiar correo o reenviar código
+      </button>
     </form>
 
     <a routerLink="/inicio-sesion" class="back-link">

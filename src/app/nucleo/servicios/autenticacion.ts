@@ -154,7 +154,15 @@ export class AutenticacionService {
   }
 
   recuperarClave(correo: string): Observable<any> {
-    return this.http.post(`${this.API_URL}/autenticacion/recuperar-clave`, { correo });
+    return this.http.post(`${this.API_URL}/login/recuperar-clave`, { correo });
+  }
+
+  restablecerClave(correo: string, codigo: string, nuevaContrasena: string): Observable<any> {
+    return this.http.post(`${this.API_URL}/login/restablecer-clave`, {
+      correo,
+      codigo,
+      nuevaContrasena,
+    });
   }
 
   crearAdministrador(nuevoAdmin: Usuario): Observable<UsuarioCreadoResponse> {
