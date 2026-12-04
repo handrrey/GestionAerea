@@ -1,9 +1,11 @@
 import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { SillaService } from '../../../nucleo/servicios/asignacion-sillas';
 import { VuelosService } from '../../../nucleo/servicios/vuelos';
-import { Silla } from '../../../nucleo/modelos/asignacion-sillas.model';
 
 interface PasajeroConSilla {
   idPasajero?: number;
@@ -11,6 +13,7 @@ interface PasajeroConSilla {
   documento: string;
   clase: 'PRIMERA' | 'ECONOMICA';
   sillaActual: string;
+  idSillaActual?: number;
   sillaNueva?: string;
   idSillaNueva?: number;
   cambioRealizado: boolean;
@@ -39,6 +42,9 @@ export class AsignacionSillasComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private sillaService = inject(SillaService);
   private vuelosService = inject(VuelosService);
+  private http = inject(HttpClient);
+
+  private apiReservaUrl = 'http://localhost:3000/appV1/compra-reserva';
 
   idVueloReal: number = 0;
   idReservaReal: number = 0;
@@ -48,6 +54,10 @@ export class AsignacionSillasComponent implements OnInit {
   pasajeroSeleccionadoIndex: number = 0;
   esVueloNacional: boolean = true;
   cargandoBackend: boolean = false;
+  guardandoCambios: boolean = false;
+
+  // Registro real de sillas cargadas desde PostgreSQL (clave: '1A', '1B', etc.)
+  sillasDesdeBD: Map<string, { idSilla: number; numeroSilla: string; clase: string; estado: string }> = new Map();
 
   filas: number[] = [];
   letrasIzquierda: string[] = ['A', 'B', 'C'];
@@ -71,13 +81,13 @@ export class AsignacionSillasComponent implements OnInit {
     const itemRaw = datosContexto?.vuelo || datosContexto || {};
     const vueloInner = itemRaw.vuelo || itemRaw;
 
-    this.idVueloReal = Number(vueloInner.idVuelo || vueloInner.id_vuelo || itemRaw.idVuelo || 101);
+    this.idVueloReal = Number(vueloInner.idVuelo || vueloInner.id_vuelo || itemRaw.idVuelo || 0);
     this.idReservaReal = Number(datosContexto?.idReserva || itemRaw.idReserva || itemRaw.id_reserva || 0);
     this.codigoReserva = datosContexto?.codigoReserva || itemRaw.codigoReserva || itemRaw.codigo_reserva || 'RSV-000';
 
-    const codigoVuelo = vueloInner.codigo || vueloInner.codigoVuelo || vueloInner.codigo_vuelo || `AV-${this.idVueloReal}`;
-    const origen = vueloInner.origen || vueloInner.ciudadOrigen || vueloInner.ciudad_origen || itemRaw.origen || 'Pereira (PEI)';
-    const destino = vueloInner.destino || vueloInner.ciudadDestino || vueloInner.ciudad_destino || itemRaw.destino || 'Nueva York (NYC)';
+    const codigoVuelo = vueloInner.codigo || vueloInner.codigoVuelo || vueloInner.codigo_vuelo || `GA-${this.idVueloReal}`;
+    const origen = vueloInner.origen || vueloInner.ciudadOrigen || vueloInner.ciudad_origen || itemRaw.origen || '';
+    const destino = vueloInner.destino || vueloInner.ciudadDestino || vueloInner.ciudad_destino || itemRaw.destino || '';
     const tipoVueloRaw = vueloInner.tipo || vueloInner.tipoVuelo || vueloInner.tipo_vuelo || itemRaw.tipo || '';
     const claseContratada = datosContexto?.clase || itemRaw.clase || vueloInner.clase || 'ECONOMICA';
 
@@ -94,10 +104,10 @@ export class AsignacionSillasComponent implements OnInit {
     const listaPasajeros = datosContexto?.pasajeros || itemRaw.pasajeros || vueloInner.pasajeros || [];
     this.cargarPasajeros(listaPasajeros, claseContratada);
 
-    // 1. Generar la estructura base de la cabina
+    // 1. Generar la estructura inicial de la cabina
     this.generarMapaCabina();
 
-    // 2. Sincronizar datos reales del vuelo (tipoVuelo / capacidadTotal) y sillas en BD
+    // 2. Cargar desde PostgreSQL el vuelo real y las sillas reales de la tabla 'sillas'
     if (this.idVueloReal) {
       this.sincronizarInfoVueloYSillasBD();
     }
@@ -124,11 +134,22 @@ export class AsignacionSillasComponent implements OnInit {
     this.filas = Array.from({ length: maxFilas }, (_, i) => i + 1);
   }
 
+  private obtenerNumeroCorrelativo(codigoSilla: string): number {
+    const limpio = String(codigoSilla || '').trim().toUpperCase();
+    const match = limpio.match(/^(\d+)([A-F])$/);
+    if (match) {
+      const fila = parseInt(match[1], 10);
+      const letras = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const posLetra = letras.indexOf(match[2]) + 1;
+      return (fila - 1) * 6 + posLetra;
+    }
+    return parseInt(limpio, 10) || 0;
+  }
+
   private cargarPasajeros(lista: any[], claseGlobalReserva: string): void {
     const claseReservaNormalizada: 'PRIMERA' | 'ECONOMICA' =
       String(claseGlobalReserva).toUpperCase().includes('PRIMERA') ? 'PRIMERA' : 'ECONOMICA';
 
-    // Verificar si ya existen asientos guardados en cache local para esta reserva
     let sillasCache: string[] = [];
     try {
       const mapaAsientos = JSON.parse(localStorage.getItem('app_asientos_por_reserva') || '{}');
@@ -136,17 +157,24 @@ export class AsignacionSillasComponent implements OnInit {
     } catch {}
 
     const letras = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const limitePrimeraSillas = this.esVueloNacional ? 25 : 50;
 
     this.pasajeros = (lista || []).map((p, index) => {
       const clasePasajero: 'PRIMERA' | 'ECONOMICA' =
         String(p.clase || claseReservaNormalizada).toUpperCase().includes('PRIMERA') ? 'PRIMERA' : 'ECONOMICA';
 
-      let sillaInicial = sillasCache[index] || p.sillaActual || p.numeroSilla || p.numero_silla || p.silla;
-      const filaActual = sillaInicial ? parseInt(String(sillaInicial), 10) : 0;
-      const limiteFilaPrimera = this.esVueloNacional ? 4 : 8;
+      let sillaInicial = String(
+        p.sillaActual || p.numeroSilla || p.numero_silla || p.silla || sillasCache[index] || ''
+      ).trim().toUpperCase();
 
-      // Si no tiene silla o la silla por defecto no corresponde a su clase, asignar una válida de su cabina
-      if (!sillaInicial || (clasePasajero === 'PRIMERA' && filaActual > limiteFilaPrimera) || (clasePasajero === 'ECONOMICA' && filaActual <= limiteFilaPrimera)) {
+      const correlativo = this.obtenerNumeroCorrelativo(sillaInicial);
+
+      if (
+        !sillaInicial ||
+        correlativo <= 0 ||
+        (clasePasajero === 'PRIMERA' && correlativo > limitePrimeraSillas) ||
+        (clasePasajero === 'ECONOMICA' && correlativo <= limitePrimeraSillas)
+      ) {
         const filaBase = clasePasajero === 'PRIMERA' ? 1 : (this.esVueloNacional ? 6 : 10);
         const fila = filaBase + Math.floor(index / 6);
         const letra = letras[index % 6];
@@ -160,9 +188,10 @@ export class AsignacionSillasComponent implements OnInit {
         nombreCompleto: nombre,
         documento: String(p.documento || p.dni || p.cedula || ''),
         clase: clasePasajero,
-        sillaActual: String(sillaInicial),
+        sillaActual: sillaInicial,
+        idSillaActual: Number(p.idSilla || p.id_silla || 0) || undefined,
         sillaNueva: undefined,
-        cambioRealizado: false
+        cambioRealizado: Boolean(p.cambiosSilla === 1 || p.cambios_silla === 1)
       };
     });
 
@@ -188,9 +217,13 @@ export class AsignacionSillasComponent implements OnInit {
     const totalSillasMax = this.esVueloNacional ? 150 : 250;
     const limitePrimeraClase = this.esVueloNacional ? 25 : 50;
 
+    // Conjunto de sillas que pertenecen a los pasajeros de esta reserva (actuales o recién seleccionadas)
+    const sillasPropiasReserva = new Set<string>(
+      this.pasajeros.map(p => (p.sillaNueva || p.sillaActual || '').trim().toUpperCase())
+    );
+
     let contadorSilla = 0;
     const letrasOrdenadas = ['A', 'B', 'C', 'D', 'E', 'F'];
-    const sillasReservadasOcupadas = ['2C', '3D', '7F', '12A', '15B', '30C'];
 
     for (const f of this.filas) {
       for (const l of letrasOrdenadas) {
@@ -199,19 +232,32 @@ export class AsignacionSillasComponent implements OnInit {
         if (contadorSilla > totalSillasMax) continue;
 
         const codigo = `${f}${l}`;
-        const esPrimera = contadorSilla <= limitePrimeraClase;
+        const sillaBD = this.sillasDesdeBD.get(codigo);
+        const esPrimera = sillaBD
+          ? String(sillaBD.clase || '').toLowerCase().includes('primera')
+          : contadorSilla <= limitePrimeraClase;
 
         let estado: 'available' | 'unavailable' | 'reserved' | 'assigned' = 'available';
 
+        // 1. Validar pertenencia de clase
         if (clasePasajeroActual === 'PRIMERA' && !esPrimera) {
           estado = 'unavailable';
         } else if (clasePasajeroActual === 'ECONOMICA' && esPrimera) {
           estado = 'unavailable';
-        } else if (sillasReservadasOcupadas.includes(codigo)) {
-          estado = 'reserved';
+        } else if (sillaBD) {
+          // 2. Validar estado real en PostgreSQL
+          const estadoBD = String(sillaBD.estado || 'Disponible').toUpperCase();
+          if (estadoBD === 'RESERVADO' || estadoBD === 'OCUPADO' || estadoBD === 'OCUPADA') {
+            estado = sillasPropiasReserva.has(codigo) ? 'assigned' : 'reserved';
+          } else if (estadoBD === 'NO_DISPONIBLE' || estadoBD === 'INHABILITADO') {
+            estado = 'unavailable';
+          } else {
+            estado = 'available';
+          }
         }
 
         this.mapaSillas.set(codigo, {
+          idSilla: sillaBD?.idSilla,
           codigo,
           numeroSilla: contadorSilla,
           fila: f,
@@ -222,8 +268,9 @@ export class AsignacionSillasComponent implements OnInit {
       }
     }
 
+    // 3. Marcar en azul ('assigned') todas las sillas asignadas a los pasajeros de esta reserva
     this.pasajeros.forEach(p => {
-      const sillaCod = p.sillaNueva || p.sillaActual;
+      const sillaCod = (p.sillaNueva || p.sillaActual || '').trim().toUpperCase();
       if (this.mapaSillas.has(sillaCod)) {
         const item = this.mapaSillas.get(sillaCod)!;
         item.estado = 'assigned';
@@ -237,10 +284,16 @@ export class AsignacionSillasComponent implements OnInit {
   sincronizarInfoVueloYSillasBD(): void {
     this.cargandoBackend = true;
 
-    // 1. Obtener datos exactos del vuelo (tipoVuelo, capacidadTotal, origen, destino)
-    this.vuelosService.obtenerVuelos().subscribe({
-      next: (listaVuelos: any[]) => {
-        const vueloBD = (listaVuelos || []).find(
+    forkJoin({
+      vuelos: this.vuelosService.obtenerVuelos().pipe(catchError(() => of([]))),
+      sillas: this.vuelosService.obtenerSillasPorVuelo(this.idVueloReal).pipe(
+        catchError(() => this.sillaService.obtenerSillasPorVuelo(this.idVueloReal).pipe(catchError(() => of([]))))
+      )
+    }).subscribe({
+      next: ({ vuelos, sillas }) => {
+        this.cargandoBackend = false;
+
+        const vueloBD: any = (vuelos || []).find(
           (v: any) => Number(v.idVuelo || v.id_vuelo || v.id) === this.idVueloReal
         );
 
@@ -253,35 +306,39 @@ export class AsignacionSillasComponent implements OnInit {
             tipo: vueloBD.tipoVuelo || vueloBD.tipo || this.vueloInfo.tipo
           };
           this.determinarTipoVuelo();
-          this.generarMapaCabina();
         }
-      },
-      error: () => {}
-    });
 
-    // 2. Consultar sillas en BD
-    this.sillaService.obtenerSillasPorVuelo(this.idVueloReal).subscribe({
-      next: (sillasBD: Silla[]) => {
-        this.cargandoBackend = false;
-        if (sillasBD && sillasBD.length > 0) {
-          sillasBD.forEach(s => {
-            if (this.mapaSillas.has(s.numeroSilla)) {
-              const itemMap = this.mapaSillas.get(s.numeroSilla)!;
-              itemMap.idSilla = s.idSilla;
+        this.sillasDesdeBD.clear();
+        if (Array.isArray(sillas) && sillas.length > 0) {
+          for (const s of sillas) {
+            const codigo = String(s.numero_silla || s.numeroSilla || s.codigo || '').trim().toUpperCase();
+            if (!codigo) continue;
 
-              if (s.estado === 'RESERVADO' || s.estado === 'OCUPADA') {
-                itemMap.estado = 'reserved';
-              } else if (s.estado === 'NO_DISPONIBLE') {
-                itemMap.estado = 'unavailable';
-              }
+            this.sillasDesdeBD.set(codigo, {
+              idSilla: Number(s.id_silla || s.idSilla || 0),
+              numeroSilla: codigo,
+              clase: String(s.clase || ''),
+              estado: String(s.estado || 'Disponible')
+            });
+          }
+
+          // Asociar idSillaActual a cada pasajero si aún no lo tenía
+          this.pasajeros.forEach(p => {
+            const infoSilla = this.sillasDesdeBD.get(p.sillaActual);
+            if (infoSilla && !p.idSillaActual) {
+              p.idSillaActual = infoSilla.idSilla;
             }
           });
         }
+
+        this.generarMapaCabina();
         this.cdr.detectChanges();
       },
       error: (err) => {
         this.cargandoBackend = false;
-        console.warn('Backend de sillas no disponible aún, usando mapa local.', err);
+        console.warn('No se pudo sincronizar sillas desde BD:', err);
+        this.generarMapaCabina();
+        this.cdr.detectChanges();
       }
     });
   }
@@ -325,7 +382,13 @@ export class AsignacionSillasComponent implements OnInit {
     }
 
     if (asiento.estado === 'reserved') {
-      this.mensajeNotificacion = '⚠️ Este asiento ya se encuentra reservado por otro pasajero.';
+      this.mensajeNotificacion = '⚠️ Este asiento ya se encuentra reservado por otro pasajero en la base de datos.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (asiento.estado === 'assigned') {
+      this.mensajeNotificacion = 'ℹ️ Este asiento ya está asignado dentro de tu reserva.';
       this.cdr.detectChanges();
       return;
     }
@@ -343,6 +406,8 @@ export class AsignacionSillasComponent implements OnInit {
   }
 
   confirmarCambioSillas(): void {
+    if (this.guardandoCambios) return;
+
     const pasajerosConCambio = this.pasajeros.filter(p => p.sillaNueva && p.sillaNueva !== p.sillaActual);
 
     if (pasajerosConCambio.length === 0) {
@@ -351,40 +416,57 @@ export class AsignacionSillasComponent implements OnInit {
       return;
     }
 
-    this.pasajeros.forEach(p => {
-      if (p.sillaNueva && p.sillaNueva !== p.sillaActual) {
-        p.sillaActual = p.sillaNueva;
-        p.sillaNueva = undefined;
-        p.cambioRealizado = true;
+    this.guardandoCambios = true;
+
+    const peticiones$ = pasajerosConCambio.map(p => {
+      const idSillaDestino = Number(p.idSillaNueva || this.sillasDesdeBD.get(p.sillaNueva!)?.idSilla || 0);
+
+      if (this.idReservaReal > 0 && p.idPasajero && idSillaDestino > 0) {
+        return this.http.patch(
+          `${this.apiReservaUrl}/${this.idReservaReal}/pasajero/${p.idPasajero}/silla`,
+          { idSilla: idSillaDestino }
+        );
       }
+
+      return this.sillaService.asignarSillaAPasajero({
+        idReserva: this.idReservaReal,
+        idPasajero: Number(p.idPasajero || 1),
+        idSilla: idSillaDestino,
+        numeroSilla: p.sillaNueva!
+      });
     });
 
-    try {
-      const mapaAsientos = JSON.parse(localStorage.getItem('app_asientos_por_reserva') || '{}');
-      const sillasActualizadas = this.pasajeros.map(p => p.sillaActual);
-      if (this.idReservaReal) mapaAsientos[this.idReservaReal] = sillasActualizadas;
-      if (this.codigoReserva) mapaAsientos[this.codigoReserva] = sillasActualizadas;
-      localStorage.setItem('app_asientos_por_reserva', JSON.stringify(mapaAsientos));
-    } catch (e) {
-      console.error('Error al sincronizar sillas en localStorage:', e);
-    }
-
-    const pCambio = pasajerosConCambio[0];
-    const dto = {
-      idReserva: this.idReservaReal,
-      idPasajero: Number(pCambio.idPasajero || 1),
-      idSilla: Number(pCambio.idSillaNueva || 0),
-      numeroSilla: pCambio.sillaActual
-    };
-
-    this.sillaService.asignarSillaAPasajero(dto).subscribe({
+    forkJoin(peticiones$).subscribe({
       next: () => {
-        alert('¡Asignación de sillas guardada en base de datos con éxito!');
+        this.guardandoCambios = false;
+
+        this.pasajeros.forEach(p => {
+          if (p.sillaNueva && p.sillaNueva !== p.sillaActual) {
+            p.sillaActual = p.sillaNueva;
+            p.idSillaActual = p.idSillaNueva;
+            p.sillaNueva = undefined;
+            p.cambioRealizado = true;
+          }
+        });
+
+        try {
+          const mapaAsientos = JSON.parse(localStorage.getItem('app_asientos_por_reserva') || '{}');
+          const sillasActualizadas = this.pasajeros.map(p => p.sillaActual);
+          if (this.idReservaReal) mapaAsientos[this.idReservaReal] = sillasActualizadas;
+          if (this.codigoReserva) mapaAsientos[this.codigoReserva] = sillasActualizadas;
+          localStorage.setItem('app_asientos_por_reserva', JSON.stringify(mapaAsientos));
+        } catch (e) {
+          console.error('Error al sincronizar sillas en localStorage:', e);
+        }
+
+        alert('¡Asignación de sillas guardada en la base de datos con éxito!');
         this.router.navigate(['/mis-reservas']);
       },
-      error: () => {
-        alert('¡Asignación de sillas confirmada localmente!');
-        this.router.navigate(['/mis-reservas']);
+      error: (err) => {
+        this.guardandoCambios = false;
+        const msg = err?.error?.message || 'No se pudo actualizar la silla en la base de datos.';
+        this.mensajeNotificacion = `⚠️ ${Array.isArray(msg) ? msg[0] : msg}`;
+        this.cdr.detectChanges();
       }
     });
   }

@@ -94,8 +94,12 @@
 
     <!-- Formularios Dinámicos para Pasajeros -->
     <div *ngFor="let p of pasajeros; let i = index" class="pasajero-block">
-      <div class="section-title">
+      <div class="section-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <span>👤 Datos del Pasajero {{ i + 1 }} {{ i === 0 ? '(Titular de la Reserva)' : '' }}</span>
+        <span *ngIf="infoAutocompletado[i]"
+              style="font-size: 12px; font-weight: 600; color: #15803D; background: #DCFCE7; border: 1px solid #86EFAC; padding: 3px 10px; border-radius: 999px;">
+          ✨ {{ infoAutocompletado[i] }}
+        </span>
       </div>
 
       <div class="form-grid">
@@ -124,6 +128,9 @@
                  [style.borderColor]="erroresPorPasajero[i]?.documento ? '#DC2626' : ''"
                  placeholder="1098765432"
                  required>
+          <small *ngIf="buscandoDocumento[i]" style="color: #763CB4; font-weight: 600; margin-top: 4px; display: block;">
+            🔍 Buscando datos asociados a esta cédula...
+          </small>
           <small *ngIf="erroresPorPasajero[i]?.documento" style="color: #DC2626; font-weight: 600; margin-top: 4px; display: block;">
             ⚠️ {{ erroresPorPasajero[i]?.documento }}
           </small>

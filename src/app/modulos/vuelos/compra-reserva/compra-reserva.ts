@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef, inject, Input } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { CompraReservaService } from '../../../nucleo/servicios/compra-reserva';
 import { CompraReserva, PasajeroForm } from '../../../nucleo/modelos/compra-reserva.model';
 
@@ -28,6 +29,9 @@ export class CompraReservaComponent implements OnInit {
   private router = inject(Router);
   private compraReservaService = inject(CompraReservaService);
   private cdr = inject(ChangeDetectorRef);
+  private http = inject(HttpClient);
+
+  private readonly API_USUARIO_URL = 'http://localhost:3000/appV1/usuario';
 
   Math = Math;
 
@@ -45,6 +49,7 @@ export class CompraReservaComponent implements OnInit {
 
   idUsuario: number = 0;
   rolUsuario: string = 'VISITANTE';
+  datosUsuarioSesion: any = null;
 
   mostrarDetalleModal: boolean = false;
   mostrarCompraReservaPestana: boolean = true;
@@ -57,9 +62,14 @@ export class CompraReservaComponent implements OnInit {
   claseSeleccionada: 'ECONOMICA' | 'PRIMERA_CLASE' = 'ECONOMICA';
   pasajeros: PasajeroForm[] = [];
 
-  // Mapas de errores y campos tocados por cada pasajero (índice 0..4)
   erroresPorPasajero: ErroresPasajero[] = [];
   camposTocados: Record<string, boolean>[] = [];
+
+  // Control de búsqueda y autocompletado por cédula para cada pasajero
+  buscandoDocumento: boolean[] = [];
+  infoAutocompletado: string[] = [];
+  private ultimaCedulaConsultada: string[] = [];
+  private timersBusquedaDoc: any[] = [];
 
   fechaLimitePagoCalculada: Date = new Date();
   fechaMinimaNacimiento: string = '';
@@ -90,6 +100,11 @@ export class CompraReservaComponent implements OnInit {
     this.actualizarFechaLimite();
     this.configurarLimitesFechasNacimiento();
     this.actualizarCantidadPasajeros();
+
+    // Autorellenar Pasajero 1 con sesión activa y sincronizar con BD
+    if (this.idUsuario > 0 && this.rolUsuario !== 'VISITANTE') {
+      this.autocompletarTitularDesdeSesion();
+    }
 
     this.mostrarCompraReservaPestana = true;
     this.cdr.detectChanges();
@@ -135,12 +150,91 @@ export class CompraReservaComponent implements OnInit {
       const sesionStr = localStorage.getItem('app_usuario_actual');
       if (sesionStr) {
         const usuario = JSON.parse(sesionStr);
+        this.datosUsuarioSesion = usuario;
         this.idUsuario = Number(usuario.id_usuario || usuario.idUsuario || 0);
         this.rolUsuario = String(usuario.rol || 'VISITANTE').toUpperCase();
       }
     } catch (e) {
       this.rolUsuario = 'VISITANTE';
+      this.datosUsuarioSesion = null;
     }
+  }
+
+  /**
+   * Rellena el Pasajero 1 (índice 0) con los datos de la sesión iniciada y consulta
+   * su perfil completo en PostgreSQL para asegurar que no falte ningún dato.
+   */
+  private autocompletarTitularDesdeSesion(): void {
+    if (!this.pasajeros[0]) return;
+
+    if (this.datosUsuarioSesion) {
+      this.aplicarDatosAPasajero(0, this.datosUsuarioSesion, 'Datos cargados desde tu sesión iniciada');
+    }
+
+    const token = localStorage.getItem('jwt_token');
+    const headers = token ? new HttpHeaders({ Authorization: `Bearer ${token}` }) : undefined;
+
+    this.http.get<any>(`${this.API_USUARIO_URL}/${this.idUsuario}`, { headers }).subscribe({
+      next: (perfilBD) => {
+        if (perfilBD && this.pasajeros[0]) {
+          this.datosUsuarioSesion = { ...this.datosUsuarioSesion, ...perfilBD };
+          this.aplicarDatosAPasajero(0, this.datosUsuarioSesion, 'Datos cargados automáticamente de tu cuenta');
+        }
+      },
+      error: () => {
+        // Si falla la petición remota, se conservan los datos ya cargados desde localStorage
+      }
+    });
+  }
+
+  private aplicarDatosAPasajero(indice: number, datos: any, mensajeAviso?: string): void {
+    const p = this.pasajeros[indice];
+    if (!p || !datos) return;
+
+    const nombreArmado = (
+      datos.nombreCompleto ||
+      `${datos.nombres || ''} ${datos.apellidos || ''}`
+    ).trim();
+
+    if (nombreArmado) p.nombreCompleto = nombreArmado;
+    if (datos.cc || datos.dni) {
+      p.documento = String(datos.cc || datos.dni).trim();
+      this.ultimaCedulaConsultada[indice] = p.documento;
+    }
+    if (datos.fechaNacimiento) {
+      p.fechaNacimiento = String(datos.fechaNacimiento).split('T')[0];
+    }
+    if (datos.genero) {
+      const genNormalizado = this.normalizarGenero(datos.genero);
+      if (genNormalizado) p.genero = genNormalizado;
+    }
+    if (datos.email || datos.correo) {
+      p.email = String(datos.email || datos.correo).trim();
+    }
+    if (datos.telefono) {
+      p.telefono = String(datos.telefono).trim();
+    }
+    if (datos.nombreContacto) {
+      p.nombreContacto = String(datos.nombreContacto).trim();
+    }
+    if (datos.telefonoContacto) {
+      p.telefonoContacto = String(datos.telefonoContacto).trim();
+    }
+
+    if (mensajeAviso) {
+      this.infoAutocompletado[indice] = mensajeAviso;
+    }
+
+    this.revalidarTodosEnTiempoReal(false);
+    this.cdr.detectChanges();
+  }
+
+  private normalizarGenero(generoRaw: string): string {
+    const g = String(generoRaw || '').trim().toLowerCase();
+    if (g.startsWith('m')) return 'Masculino';
+    if (g.startsWith('f')) return 'Femenino';
+    if (g.startsWith('o')) return 'Otro';
+    return '';
   }
 
   private actualizarFechaLimite(): void {
@@ -193,12 +287,18 @@ export class CompraReservaComponent implements OnInit {
       });
       this.erroresPorPasajero.push({});
       this.camposTocados.push({});
+      this.buscandoDocumento.push(false);
+      this.infoAutocompletado.push('');
+      this.ultimaCedulaConsultada.push('');
     }
 
     if (this.pasajeros.length > this.cantidadPasajeros) {
       this.pasajeros = this.pasajeros.slice(0, this.cantidadPasajeros);
       this.erroresPorPasajero = this.erroresPorPasajero.slice(0, this.cantidadPasajeros);
       this.camposTocados = this.camposTocados.slice(0, this.cantidadPasajeros);
+      this.buscandoDocumento = this.buscandoDocumento.slice(0, this.cantidadPasajeros);
+      this.infoAutocompletado = this.infoAutocompletado.slice(0, this.cantidadPasajeros);
+      this.ultimaCedulaConsultada = this.ultimaCedulaConsultada.slice(0, this.cantidadPasajeros);
     }
 
     this.revalidarTodosEnTiempoReal(false);
@@ -228,9 +328,6 @@ export class CompraReservaComponent implements OnInit {
       .replace(/\s+/g, ' ');
   }
 
-  /**
-   * Se dispara al escribir o salir de cualquier campo: marca el campo como tocado y actualiza errores al instante
-   */
   alCambiarCampo(indice: number, campo: keyof ErroresPasajero, marcarTocado: boolean = true): void {
     if (!this.camposTocados[indice]) this.camposTocados[indice] = {};
     if (marcarTocado) {
@@ -239,13 +336,64 @@ export class CompraReservaComponent implements OnInit {
 
     this.mensajeError = '';
     this.revalidarTodosEnTiempoReal(false);
+
+    // Si cambió el campo documento, programar consulta a PostgreSQL
+    if (campo === 'documento') {
+      this.programarBusquedaPorDocumento(indice, !marcarTocado);
+    }
+
     this.cdr.detectChanges();
   }
 
-  /**
-   * Evalúa todos los campos de todos los pasajeros y actualiza los mensajes de error inmediatos.
-   * Si forzarTodosTocados = true (al pulsar Confirmar/Añadir), muestra todos los campos vacíos pendientes.
-   */
+  private programarBusquedaPorDocumento(indice: number, conRetraso: boolean): void {
+    if (this.timersBusquedaDoc[indice]) {
+      clearTimeout(this.timersBusquedaDoc[indice]);
+    }
+
+    const docLimpio = String(this.pasajeros[indice]?.documento || '').trim();
+
+    if (!/^\d{8,10}$/.test(docLimpio)) {
+      this.infoAutocompletado[indice] = '';
+      this.ultimaCedulaConsultada[indice] = '';
+      return;
+    }
+
+    if (this.ultimaCedulaConsultada[indice] === docLimpio) {
+      return;
+    }
+
+    const ejecutarConsulta = () => {
+      this.ultimaCedulaConsultada[indice] = docLimpio;
+      this.buscandoDocumento[indice] = true;
+      this.infoAutocompletado[indice] = '';
+      this.cdr.detectChanges();
+
+      this.http.get<any>(`${this.API_USUARIO_URL}/documento/${docLimpio}`).subscribe({
+        next: (resp) => {
+          this.buscandoDocumento[indice] = false;
+          if (resp && resp.encontrado) {
+            this.aplicarDatosAPasajero(
+              indice,
+              resp,
+              'Usuario encontrado en el sistema: datos autorellenados'
+            );
+          }
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.buscandoDocumento[indice] = false;
+          this.cdr.detectChanges();
+        }
+      });
+    };
+
+    if (conRetraso) {
+      this.timersBusquedaDoc[indice] = setTimeout(ejecutarConsulta, 400);
+    } else {
+      ejecutarConsulta();
+    }
+  }
+
   private revalidarTodosEnTiempoReal(forzarTodosTocados: boolean): boolean {
     const regexDocumento = /^\d{8,10}$/;
     const regexTelefono = /^\d{10}$/;
@@ -399,7 +547,6 @@ export class CompraReservaComponent implements OnInit {
       this.erroresPorPasajero[i] = errores;
     }
 
-    // Validación en tiempo real de adulto responsable cuando ya ingresaron las fechas
     if (totalFechasValidas === this.pasajeros.length && totalAdultos === 0) {
       formularioValido = false;
       this.errorReglaGrupo = 'Un menor de edad no puede viajar solo. Debe haber al menos un pasajero adulto (mayor de 18 años) en el grupo.';
