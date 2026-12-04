@@ -51,7 +51,6 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
       this.rangoPrecio = params['rangoPrecio'] || params['precioMaximo'] || 'Cualquiera';
       if (params['tipoViaje']) this.tipoViaje = params['tipoViaje'];
 
-      // Ejecutar búsqueda automáticamente sin importar si viene 1 filtro, varios o ninguno
       this.ejecutarBusqueda();
     });
   }
@@ -134,9 +133,31 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
       };
     }
 
-    // Compatibilidad si viene un número único
     const maxUnico = Number(this.rangoPrecio);
     return isNaN(maxUnico) ? null : { min: 0, max: maxUnico };
+  }
+
+  /**
+   * Verifica que el vuelo siga en estado 'Programado' y que su fecha y hora de salida sean posteriores al momento actual
+   */
+  private esVueloVigenteParaCompra(v: any): boolean {
+    const estado = String(v.estado || v.estado_vuelo || 'Programado').toLowerCase().trim();
+    if (estado !== 'programado') return false;
+
+    const fechaStr = typeof v.fecha === 'string'
+      ? v.fecha.split('T')[0]
+      : (v.fecha ? new Date(v.fecha).toISOString().split('T')[0] : '');
+
+    if (!fechaStr) return false;
+
+    const horaStr = String(v.horaVuelo || v.hora_vuelo || '00:00').trim().slice(0, 5);
+    const fechaHoraSalida = new Date(`${fechaStr}T${horaStr}:00`);
+
+    if (!isNaN(fechaHoraSalida.getTime()) && fechaHoraSalida.getTime() <= Date.now()) {
+      return false;
+    }
+
+    return true;
   }
 
   ejecutarBusqueda(): void {
@@ -163,8 +184,6 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
     this.cargando = true;
     this.cdr.detectChanges();
 
-    // Si ambos (origen y destino) están presentes, usa búsqueda parametrizada con fallback a obtenerVuelos();
-    // si falta alguno, consulta el catálogo completo para filtrar por cualquier combinación parcial.
     const consulta$ = (origenLimpio && destinoLimpio)
       ? this.vuelosService.buscarVuelosParametrizados(filtros).pipe(
           catchError(() => this.vuelosService.obtenerVuelos())
@@ -208,16 +227,16 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
         const destinoNorm = this.normalizarTexto(destinoLimpio);
 
         this.vuelosEncontrados = resultadosMapeados.filter(v => {
-          const esProgramado = (v.estado || '').toLowerCase() === 'programado';
-          if (!esProgramado) return false;
+          // 0. Excluir vuelos realizados, cancelados o cuya fecha/hora ya pasó
+          if (!this.esVueloVigenteParaCompra(v)) return false;
 
-          // 1. Filtro de Origen (solo aplica si el usuario eligió origen)
+          // 1. Filtro de Origen
           if (origenNorm) {
             const vOrigenNorm = this.normalizarTexto(v.origen);
             if (!vOrigenNorm.includes(origenNorm)) return false;
           }
 
-          // 2. Filtro de Destino (solo aplica si el usuario eligió destino)
+          // 2. Filtro de Destino
           if (destinoNorm) {
             const vDestinoNorm = this.normalizarTexto(v.destino);
             const coincideDestino = vDestinoNorm.includes(destinoNorm) ||
@@ -225,7 +244,7 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
             if (!coincideDestino) return false;
           }
 
-          // 3. Filtro de Fecha (solo aplica si el usuario eligió fecha)
+          // 3. Filtro de Fecha
           if (this.fechaIda) {
             const fechaVueloStr = typeof v.fecha === 'string'
               ? (v.fecha as string).split('T')[0]
@@ -234,7 +253,7 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
             if (fechaVueloStr !== this.fechaIda) return false;
           }
 
-          // 4. Filtro de Rango de Precio (min <= precio <= max)
+          // 4. Filtro de Rango de Precio
           if (rangoParsed) {
             const precio = Number(v.precioEconomico || 0);
             if (precio < rangoParsed.min || precio > rangoParsed.max) {
@@ -259,6 +278,13 @@ export class BuscarVuelosParametrizadosComponent implements OnInit {
 
   seleccionarVuelo(vuelo: Vuelo): void {
     this.mensajeError = '';
+
+    if (!this.esVueloVigenteParaCompra(vuelo)) {
+      this.mensajeError = 'Este vuelo ya fue realizado o ya no está disponible para la venta.';
+      this.vuelosEncontrados = this.vuelosEncontrados.filter(v => v.id !== vuelo.id);
+      this.cdr.detectChanges();
+      return;
+    }
 
     const sesionStr = localStorage.getItem('app_usuario_actual');
     if (!sesionStr) {

@@ -81,12 +81,17 @@ export class VuelosRealizadosComponent implements OnInit {
             const estadoRaw = String(v.estado || v.estado_vuelo || 'Programado');
             const fechaStr = String(v.fechaVuelo || v.fecha_vuelo || v.fecha || '').split('T')[0];
             const horaStr = String(v.horaVuelo || v.hora_vuelo || '00:00');
-            const fechaHoraSalida = fechaStr ? new Date(`${fechaStr}T${horaStr.slice(0, 5)}:00`).getTime() : NaN;
+            const fechaLlegadaStr = String(v.fechaLlegada || v.fecha_llegada || fechaStr).split('T')[0];
+            const horaLlegadaStr = String(v.horaLlegada || v.hora_llegada || horaStr);
 
-            // Se considera realizado si su estado es 'Realizado' o si su fecha/hora ya finalizó
+            const fechaHoraRef = fechaLlegadaStr
+              ? new Date(`${fechaLlegadaStr}T${horaLlegadaStr.slice(0, 5)}:00`).getTime()
+              : NaN;
+
+            // Se considera realizado si su estado es 'Realizado' o si su fecha/hora de llegada ya finalizó
             const yaFinalizo =
               estadoRaw.toLowerCase() === 'realizado' ||
-              (estadoRaw.toLowerCase() === 'programado' && !isNaN(fechaHoraSalida) && fechaHoraSalida < ahora);
+              (estadoRaw.toLowerCase() === 'programado' && !isNaN(fechaHoraRef) && fechaHoraRef <= ahora);
 
             const tipoRaw = String(v.tipoVuelo || v.tipo_vuelo || v.tipo || '').toUpperCase();
             const tipoNormalizado = tipoRaw.includes('INTER') ? 'INTERNACIONAL' : 'NACIONAL';

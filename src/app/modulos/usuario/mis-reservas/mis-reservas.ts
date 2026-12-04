@@ -84,105 +84,118 @@ export class MisReservasComponent implements OnInit {
           }
         }
 
-        this.reservas = lista.map((r: any) => {
-          const idReservaReal = Number(r.id_reserva || r.idReserva || r.id || 0);
-          const idVueloReal = Number(r.id_vuelo || r.idVuelo || r.vuelo?.id_vuelo || r.vuelo?.idVuelo || 0);
-          const codigoReservaReal = r.codigo_reserva || r.codigoReserva || 'RSV-000';
+        const ahoraMs = Date.now();
 
-          const v = {
-            ...(mapaVuelosLocal[idVueloReal] || {}),
-            ...(mapaVuelosBackend[idVueloReal] || {}),
-            ...(r.vuelo || {})
-          };
+        this.reservas = lista
+          .map((r: any) => {
+            const idReservaReal = Number(r.id_reserva || r.idReserva || r.id || 0);
+            const idVueloReal = Number(r.id_vuelo || r.idVuelo || r.vuelo?.id_vuelo || r.vuelo?.idVuelo || 0);
+            const codigoReservaReal = r.codigo_reserva || r.codigoReserva || 'RSV-000';
 
-          const montoTotal = Number(r.monto_total || r.montoTotal || 0);
-          const listaPasajeros = Array.isArray(r.pasajeros) ? r.pasajeros : [];
+            const v = {
+              ...(mapaVuelosLocal[idVueloReal] || {}),
+              ...(mapaVuelosBackend[idVueloReal] || {}),
+              ...(r.vuelo || {})
+            };
 
-          // 1. Obtener la clase desde localStorage (si se guardó al comprar/reservar) o desde el backend
-          const claseGuardadaLocal = mapaClasesLocal[idReservaReal] || mapaClasesLocal[codigoReservaReal];
-          const claseBackend =
-            r.clase ||
-            r.clase_boleto ||
-            r.claseBoleto ||
-            r.tipo_clase ||
-            r.tipoClase ||
-            listaPasajeros[0]?.clase ||
-            '';
+            const montoTotal = Number(r.monto_total || r.montoTotal || 0);
+            const listaPasajeros = Array.isArray(r.pasajeros) ? r.pasajeros : [];
 
-          let claseNorm = String(claseGuardadaLocal || claseBackend || '').toUpperCase();
+            const claseGuardadaLocal = mapaClasesLocal[idReservaReal] || mapaClasesLocal[codigoReservaReal];
+            const claseBackend =
+              r.clase ||
+              r.clase_boleto ||
+              r.claseBoleto ||
+              r.tipo_clase ||
+              r.tipoClase ||
+              listaPasajeros[0]?.clase ||
+              '';
 
-          // 2. Calcular la cantidad real de pasajeros
-          let cantidadReal = Number(r.cantidad_pasajeros || r.cantidadPasajeros || 0);
-          if (listaPasajeros.length > 0) {
-            cantidadReal = listaPasajeros.length;
-          } else if (cantidadReal <= 1 && montoTotal > 0) {
-            const precioUnitarioBase = Number(v.precioBase || v.precioEconomico || v.costoEconomico || v.costo_economico || 0);
-            if (precioUnitarioBase > 0) {
-              const factorClase = claseNorm.includes('PRIMERA') ? 1.4 : 1.0;
-              const estimados = Math.round(montoTotal / (precioUnitarioBase * factorClase));
-              if (estimados > 1 && estimados <= 5) {
-                cantidadReal = estimados;
+            let claseNorm = String(claseGuardadaLocal || claseBackend || '').toUpperCase();
+
+            let cantidadReal = Number(r.cantidad_pasajeros || r.cantidadPasajeros || 0);
+            if (listaPasajeros.length > 0) {
+              cantidadReal = listaPasajeros.length;
+            } else if (cantidadReal <= 1 && montoTotal > 0) {
+              const precioUnitarioBase = Number(v.precioBase || v.precioEconomico || v.costoEconomico || v.costo_economico || 0);
+              if (precioUnitarioBase > 0) {
+                const factorClase = claseNorm.includes('PRIMERA') ? 1.4 : 1.0;
+                const estimados = Math.round(montoTotal / (precioUnitarioBase * factorClase));
+                if (estimados > 1 && estimados <= 5) {
+                  cantidadReal = estimados;
+                }
               }
             }
-          }
-          if (cantidadReal < 1) cantidadReal = 1;
+            if (cantidadReal < 1) cantidadReal = 1;
 
-          // 3. Verificar contra el precio de Primera Clase del vuelo por si el backend omitió el campo clase
-          const precioPrimera = Number(v.costoPrimera || v.costo_primera || v.precioPrimera || 0);
-          const precioEconomico = Number(v.costoEconomico || v.costo_economico || v.precioEconomico || v.precioBase || 0);
+            const precioPrimera = Number(v.costoPrimera || v.costo_primera || v.precioPrimera || 0);
+            const precioEconomico = Number(v.costoEconomico || v.costo_economico || v.precioEconomico || v.precioBase || 0);
 
-          if ((!claseNorm || claseNorm === 'ECONOMICA') && precioPrimera > 0 && montoTotal > 0) {
-            const unitarioPagado = montoTotal / cantidadReal;
-            if (
-              Math.abs(unitarioPagado - precioPrimera) <= 100 ||
-              (precioEconomico > 0 && unitarioPagado > precioEconomico * 1.2)
-            ) {
-              claseNorm = 'PRIMERA_CLASE';
+            if ((!claseNorm || claseNorm === 'ECONOMICA') && precioPrimera > 0 && montoTotal > 0) {
+              const unitarioPagado = montoTotal / cantidadReal;
+              if (
+                Math.abs(unitarioPagado - precioPrimera) <= 100 ||
+                (precioEconomico > 0 && unitarioPagado > precioEconomico * 1.2)
+              ) {
+                claseNorm = 'PRIMERA_CLASE';
+              }
             }
-          }
 
-          if (!claseNorm) {
-            claseNorm = 'ECONOMICA';
-          }
+            if (!claseNorm) {
+              claseNorm = 'ECONOMICA';
+            }
 
-          const asientosGuardados = mapaAsientosLocal[idReservaReal] || mapaAsientosLocal[codigoReservaReal];
-          const asientosLista = this.extraerAsientos(r, listaPasajeros, asientosGuardados, cantidadReal, claseNorm);
+            const asientosGuardados = mapaAsientosLocal[idReservaReal] || mapaAsientosLocal[codigoReservaReal];
+            const asientosLista = this.extraerAsientos(r, listaPasajeros, asientosGuardados, cantidadReal, claseNorm);
 
-          const fechaSalidaISO = this.combinarFechaHora(
-            v.fechaVuelo || v.fecha_vuelo || v.fechaSalida || v.fecha_salida,
-            v.horaVuelo || v.hora_vuelo
-          );
+            const fechaSalidaISO = this.combinarFechaHora(
+              v.fechaVuelo || v.fecha_vuelo || v.fechaSalida || v.fecha_salida,
+              v.horaVuelo || v.hora_vuelo
+            );
 
-          const fechaLlegadaISO = this.combinarFechaHora(
-            v.fechaLlegada || v.fecha_llegada || v.fechaVuelo || v.fecha_vuelo,
-            v.horaLlegada || v.hora_llegada
-          );
+            const fechaLlegadaISO = this.combinarFechaHora(
+              v.fechaLlegada || v.fecha_llegada || v.fechaVuelo || v.fecha_vuelo,
+              v.horaLlegada || v.hora_llegada || v.horaVuelo || v.hora_vuelo
+            );
 
-          const origenStr = v.origen || v.ciudadOrigen || '-';
-          const destinoStr = v.destino || v.ciudadDestino || '-';
-          const tipoVueloStr = v.tipoVuelo || v.tipo_vuelo || v.tipo || this.inferirTipoVuelo(origenStr, destinoStr);
+            const origenStr = v.origen || v.ciudadOrigen || '-';
+            const destinoStr = v.destino || v.ciudadDestino || '-';
+            const tipoVueloStr = v.tipoVuelo || v.tipo_vuelo || v.tipo || this.inferirTipoVuelo(origenStr, destinoStr);
+            const estadoVuelo = String(v.estado || v.estado_vuelo || 'Programado').toUpperCase();
 
-          return {
-            idReserva: idReservaReal,
-            idVuelo: idVueloReal,
-            codigo: codigoReservaReal,
-            monto: montoTotal,
-            estado: String(r.estado || 'PENDIENTE').toUpperCase(),
-            fechaReserva: r.fecha_reserva || r.fechaReserva,
-            fechaLimite: r.fecha_limite_pago || r.fechaLimitePago,
-            cantidadPasajeros: cantidadReal,
-            clase: claseNorm,
-            tipoVuelo: tipoVueloStr,
-            pasajeros: listaPasajeros,
-            asientos: asientosLista,
-            vueloCodigo: v.codigoVuelo || v.codigo_vuelo || v.codigo || (idVueloReal ? `GA-${idVueloReal}` : 'GA-000'),
-            origen: origenStr,
-            destino: destinoStr,
-            duracion: v.duracion || v.duracionVuelo || '-',
-            fechaSalida: fechaSalidaISO,
-            fechaLlegada: fechaLlegadaISO
-          };
-        });
+            return {
+              idReserva: idReservaReal,
+              idVuelo: idVueloReal,
+              codigo: codigoReservaReal,
+              monto: montoTotal,
+              estado: String(r.estado || 'PENDIENTE').toUpperCase(),
+              estadoVuelo,
+              fechaReserva: r.fecha_reserva || r.fechaReserva,
+              fechaLimite: r.fecha_limite_pago || r.fechaLimitePago,
+              cantidadPasajeros: cantidadReal,
+              clase: claseNorm,
+              tipoVuelo: tipoVueloStr,
+              pasajeros: listaPasajeros,
+              asientos: asientosLista,
+              vueloCodigo: v.codigoVuelo || v.codigo_vuelo || v.codigo || (idVueloReal ? `GA-${idVueloReal}` : 'GA-000'),
+              origen: origenStr,
+              destino: destinoStr,
+              duracion: v.duracion || v.duracionVuelo || '-',
+              fechaSalida: fechaSalidaISO,
+              fechaLlegada: fechaLlegadaISO
+            };
+          })
+          // Excluir vuelos ya realizados o cuya hora de llegada/salida ya pasó
+          .filter((item: any) => {
+            if (item.estadoVuelo === 'REALIZADO') return false;
+
+            const fechaRefMs = new Date(item.fechaLlegada || item.fechaSalida).getTime();
+            if (!isNaN(fechaRefMs) && fechaRefMs <= ahoraMs) {
+              return false;
+            }
+
+            return true;
+          });
 
         this.cargando = false;
         this.cdr.detectChanges();
@@ -373,9 +386,6 @@ export class MisReservasComponent implements OnInit {
     });
   }
 
-  /**
-   * Un vuelo PAGADO solo es cancelable si falta más de 1 hora para su salida
-   */
   puedeCancelarVueloPagado(r: any): boolean {
     if (r.estado !== 'PAGADO') return false;
     if (!r.fechaSalida) return false;
@@ -388,9 +398,6 @@ export class MisReservasComponent implements OnInit {
     return (salida - ahora) > unaHoraMs;
   }
 
-  /**
-   * Cancela un vuelo ya PAGADO (> 1h antes de salir) y devuelve el valor a la billetera virtual
-   */
   cancelarVueloPagado(r: any): void {
     if (!r || !r.idReserva) return;
 
