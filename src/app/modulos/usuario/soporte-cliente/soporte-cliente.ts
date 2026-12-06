@@ -62,9 +62,8 @@ export class SoporteClienteComponent implements OnInit {
 
     this.soporteService.crearMensaje({
       asunto: asunto!.trim(),
-      contenido: contenido!.trim(),
-      usuarioNombre: this.usuarioNombre
-    }).subscribe({
+      contenido: contenido!.trim()
+    }, this.usuarioNombre).subscribe({
       next: () => {
         this.formulario.reset();
         this.enviando = false;

@@ -40,6 +40,6 @@ export const routes: Routes = [
   { path: 'vuelos-realizados', component: VuelosRealizadosComponent },
   { path: 'check-in', component: CheckInComponent },
   { path: 'soporte', component: SoporteClienteComponent },
-  { path: 'admin/mensajes', component: AtencionMensajesComponent, canActivate: [autenticacionGuard, rolGuard] },
+  { path: 'admin/muro', component: AtencionMensajesComponent, canActivate: [autenticacionGuard, rolGuard] },
   { path: '**', redirectTo: 'home' }
 ];

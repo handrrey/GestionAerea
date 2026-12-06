@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MensajeChat } from '../../nucleo/modelos/soporte.model';
 import { ChatbotService } from '../../nucleo/servicios/chatbot.service';
@@ -17,7 +17,7 @@ export class ChatbotWidgetComponent {
   consulta = '';
   mensajes: MensajeChat[] = [{
     id: 0,
-    contenido: '¡Hola! Puedo ayudarte con tus vuelos, el check-in y las reservas.',
+    mensaje: '¡Hola! Puedo ayudarte con tus vuelos, el check-in y las reservas.',
     emisor: 'BOT',
     fecha: new Date().toISOString()
   }];
@@ -28,7 +28,10 @@ export class ChatbotWidgetComponent {
     'Políticas de reserva'
   ];
 
-  constructor(private chatbotService: ChatbotService) {}
+  constructor(
+    private chatbotService: ChatbotService,
+    private changeDetector: ChangeDetectorRef
+  ) {}
 
   enviarConsulta(texto = this.consulta): void {
     const consulta = texto.trim();
@@ -36,7 +39,7 @@ export class ChatbotWidgetComponent {
 
     this.mensajes = [...this.mensajes, {
       id: Date.now(),
-      contenido: consulta,
+      mensaje: consulta,
       emisor: 'USUARIO',
       fecha: new Date().toISOString()
     }];
@@ -47,16 +50,18 @@ export class ChatbotWidgetComponent {
       next: respuesta => {
         this.mensajes = [...this.mensajes, respuesta];
         this.consultando = false;
+        this.changeDetector.detectChanges();
       },
       error: error => {
         console.error('Error al consultar el chatbot:', error);
         this.mensajes = [...this.mensajes, {
           id: Date.now(),
-          contenido: 'No fue posible obtener una respuesta en este momento.',
+          mensaje: 'No fue posible obtener una respuesta en este momento.',
           emisor: 'BOT',
           fecha: new Date().toISOString()
         }];
         this.consultando = false;
+        this.changeDetector.detectChanges();
       }
     });
   }

@@ -1,4 +1,15 @@
+import { Usuario } from './usuario.model';
+
 export type EstadoMensajeSoporte = 'PENDIENTE' | 'RESPONDIDO';
+
+export interface CrearMensajeSoporte {
+  asunto: string;
+  contenido: string;
+}
+
+export interface ResponderMensajeSoporte {
+  respuesta: string;
+}
 
 export interface MensajeSoporte {
   id: number;
@@ -7,12 +18,15 @@ export interface MensajeSoporte {
   respuesta: string;
   estado: EstadoMensajeSoporte;
   fechaCreacion: string;
-  usuarioNombre: string;
+  usuario: string | Usuario;
+  administradorId?: number;
+  administradorNombre?: string;
+  fechaRespuesta?: string;
 }
 
 export interface MensajeChat {
   id: number;
-  contenido: string;
+  mensaje: string;
   emisor: 'USUARIO' | 'BOT';
   fecha: string;
 }

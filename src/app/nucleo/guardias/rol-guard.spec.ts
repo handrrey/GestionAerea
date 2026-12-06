@@ -1,16 +1,45 @@
 import { TestBed } from '@angular/core/testing';
-import { CanActivateFn } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { AutenticacionService } from '../servicios/autenticacion';
 import { rolGuard } from './rol-guard';
 
 describe('rolGuard', () => {
-  const executeGuard: CanActivateFn = (...guardParameters) =>
-    TestBed.runInInjectionContext(() => rolGuard(...guardParameters));
+  let rolUsuario: string | null;
+  const destino = {} as UrlTree;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    rolUsuario = null;
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AutenticacionService,
+          useValue: { obtenerUsuarioActual: () => rolUsuario ? { rol: rolUsuario } : null }
+        },
+        {
+          provide: Router,
+          useValue: { createUrlTree: () => destino }
+        }
+      ]
+    });
   });
 
-  it('should be created', () => {
-    expect(executeGuard).toBeTruthy();
+  function ejecutarGuard() {
+    return TestBed.runInInjectionContext(() =>
+      rolGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)
+    );
+  }
+
+  it('allows administrators to access the messages module', () => {
+    rolUsuario = 'ADMIN';
+    expect(ejecutarGuard()).toBe(true);
+  });
+
+  it('denies ROOT access to the messages module', () => {
+    rolUsuario = 'ROOT';
+    expect(ejecutarGuard()).toBe(destino);
+  });
+
+  it('denies access when there is no authenticated user', () => {
+    expect(ejecutarGuard()).toBe(destino);
   });
 });

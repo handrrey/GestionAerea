@@ -7,15 +7,20 @@
     <ul class="sidebar-menu">
       <li class="menu-item"><a routerLink="/gestion-vuelos"><span>✈</span> Vuelos</a></li>
       <li class="menu-item"><a routerLink="/admin/noticias"><span>📢</span> Noticias y Promos</a></li>
-      <li class="menu-item active"><a routerLink="/admin/mensajes"><span>💬</span> Atención de Mensajes</a></li>
+      <li class="menu-item active"><a routerLink="/admin/muro"><span>💬</span> Muro de Mensajes</a></li>
       <li class="menu-item"><a routerLink="/vuelos-realizados"><span>📊</span> Vuelos Realizados</a></li>
       <li class="menu-item"><a routerLink="/perfil-admin"><span>⚙️</span> Perfil</a></li>
     </ul>
+    <div class="sidebar-footer">
+      <div class="menu-item">
+        <a (click)="cerrarSesion()"><span>🚪</span> Cerrar Sesión</a>
+      </div>
+    </div>
   </aside>
 
   <main class="main-content">
     <header class="topbar">
-      <h1 class="topbar-title">Atención de Mensajes</h1>
+      <h1 class="topbar-title">Muro de Mensajes</h1>
       <div class="user-profile">
         <span class="role-badge">{{ usuarioActual?.rol || 'ADMINISTRADOR' }}</span>
         <span class="user-name">{{ usuarioActual?.nombres || 'Administrador' }} {{ usuarioActual?.apellidos || '' }}</span>
@@ -56,7 +61,7 @@
         <article class="mensaje-card" *ngFor="let mensaje of mensajesFiltrados">
           <header class="mensaje-heading">
             <div>
-              <span class="cliente">{{ mensaje.usuarioNombre }}</span>
+              <span class="cliente">{{ nombreUsuario(mensaje.usuario) }}</span>
               <h3>{{ mensaje.asunto }}</h3>
               <time>{{ mensaje.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</time>
             </div>
@@ -79,6 +84,10 @@
               (click)="guardarRespuesta(mensaje)">
               {{ guardandoId === mensaje.id ? 'Guardando...' : 'Guardar respuesta' }}
             </button>
+          </div>
+          <div class="respuesta-guardada" *ngIf="mensaje.estado === 'RESPONDIDO'">
+            <span>Respondido por: {{ mensaje.administradorNombre || 'Administración' }}</span>
+            <time *ngIf="mensaje.fechaRespuesta">{{ mensaje.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
           </div>
         </article>
       </div>

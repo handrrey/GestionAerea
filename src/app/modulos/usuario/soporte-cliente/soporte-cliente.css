@@ -190,6 +190,15 @@
   margin-top: 5px;
 }
 
+.respuesta-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 10px;
+  color: #763CB4;
+  font-size: 12px;
+}
+
 .sin-respuesta {
   margin: 14px 0 0;
   font-style: italic;

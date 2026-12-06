@@ -67,6 +67,16 @@
   color: #FFFFFF;
 }
 
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #763CB4;
+}
+
+.sidebar-footer .menu-item a {
+  cursor: pointer;
+}
+
 .main-content {
   display: flex;
   min-width: 0;

@@ -52,6 +52,10 @@
         <div class="respuesta" *ngIf="mensaje.respuesta">
           <strong>Respuesta de administración</strong>
           <p>{{ mensaje.respuesta }}</p>
+          <div class="respuesta-meta" *ngIf="mensaje.estado === 'RESPONDIDO'">
+            <span>Respondido por: {{ mensaje.administradorNombre || 'Administración' }}</span>
+            <time *ngIf="mensaje.fechaRespuesta">{{ mensaje.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
+          </div>
         </div>
         <p class="sin-respuesta" *ngIf="!mensaje.respuesta">Estamos revisando tu consulta.</p>
       </article>

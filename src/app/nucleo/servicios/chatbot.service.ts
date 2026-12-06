@@ -5,14 +5,14 @@ import { MensajeChat } from '../modelos/soporte.model';
 
 @Injectable({ providedIn: 'root' })
 export class ChatbotService {
-  readonly usarMock = true;
+  usarMock = true;
   private readonly API_URL = 'http://localhost:3000/appV1/chatbot';
 
   constructor(private http: HttpClient) {}
 
   responder(consulta: string): Observable<MensajeChat> {
     if (!this.usarMock) {
-      return this.http.post<MensajeChat>(`${this.API_URL}/mensajes`, { consulta });
+      return this.http.post<MensajeChat>(`${this.API_URL}/mensajes`, { mensaje: consulta });
     }
 
     const normalizada = consulta.toLocaleLowerCase('es');
@@ -30,7 +30,7 @@ export class ChatbotService {
 
     return of<MensajeChat>({
       id: Date.now(),
-      contenido,
+      mensaje: contenido,
       emisor: 'BOT',
       fecha: new Date().toISOString()
     }).pipe(delay(500));

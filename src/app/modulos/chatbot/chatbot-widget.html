@@ -18,7 +18,7 @@
 
   <div class="chat-history" aria-live="polite">
     <div class="chat-message" *ngFor="let mensaje of mensajes" [class.user-message]="mensaje.emisor === 'USUARIO'">
-      <p>{{ mensaje.contenido }}</p>
+      <p>{{ mensaje.mensaje }}</p>
       <time>{{ mensaje.fecha | date:'HH:mm' }}</time>
     </div>
     <div class="typing" *ngIf="consultando">El asistente está escribiendo...</div>

@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -9,6 +9,8 @@ import { AutenticacionService } from '../../../nucleo/servicios/autenticacion';
 import { VuelosService } from '../../../nucleo/servicios/vuelos';
 import { Usuario } from '../../../nucleo/modelos/usuario.model';
 import { Vuelo } from '../../../nucleo/modelos/vuelos.model';
+import { SoporteService } from '../../../nucleo/servicios/soporte.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-gestion-vuelos',
@@ -17,7 +19,7 @@ import { Vuelo } from '../../../nucleo/modelos/vuelos.model';
   templateUrl: './gestion-vuelos.html',
   styleUrls: ['./gestion-vuelos.css']
 })
-export class GestionVuelosComponent implements OnInit {
+export class GestionVuelosComponent implements OnInit, OnDestroy {
 
   usuarioActual: Usuario | null = null;
   vuelos: Vuelo[] = [];
@@ -57,18 +59,32 @@ export class GestionVuelosComponent implements OnInit {
   mensajeErrorModal: string = '';
 
   promocionesActivasCount: number = 3;
-  mensajesSinResponderCount: number = 5;
+  mensajesSinResponderCount = 0;
+  private suscripcionMensajes?: Subscription;
 
   constructor(
     private authService: AutenticacionService,
     private vuelosService: VuelosService,
+    private soporteService: SoporteService,
     private http: HttpClient,
     private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.usuarioActual = this.authService.obtenerUsuarioActual();
+    this.suscripcionMensajes = this.soporteService.obtenerMensajes().subscribe({
+      next: mensajes => {
+        this.mensajesSinResponderCount = mensajes.filter(mensaje => mensaje.estado === 'PENDIENTE').length;
+      },
+      error: error => {
+        console.error('Error al contar los mensajes pendientes de soporte:', error);
+      }
+    });
     this.cargarVuelos(); 
+  }
+
+  ngOnDestroy(): void {
+    this.suscripcionMensajes?.unsubscribe();
   }
 
   cargarVuelos(): void {
