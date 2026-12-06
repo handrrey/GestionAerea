@@ -1,0 +1,48 @@
+<button
+  class="chat-toggle"
+  type="button"
+  [attr.aria-expanded]="abierto"
+  aria-label="Abrir asistente virtual"
+  (click)="abierto = !abierto">
+  {{ abierto ? '×' : '💬' }}
+</button>
+
+<section class="chat-panel" *ngIf="abierto" aria-label="Asistente virtual">
+  <header class="chat-header">
+    <div>
+      <strong>Asistente virtual</strong>
+      <span>Gestión Aérea</span>
+    </div>
+    <button type="button" aria-label="Cerrar chat" (click)="abierto = false">×</button>
+  </header>
+
+  <div class="chat-history" aria-live="polite">
+    <div class="chat-message" *ngFor="let mensaje of mensajes" [class.user-message]="mensaje.emisor === 'USUARIO'">
+      <p>{{ mensaje.contenido }}</p>
+      <time>{{ mensaje.fecha | date:'HH:mm' }}</time>
+    </div>
+    <div class="typing" *ngIf="consultando">El asistente está escribiendo...</div>
+  </div>
+
+  <div class="quick-questions">
+    <button
+      type="button"
+      *ngFor="let pregunta of preguntasRapidas"
+      [disabled]="consultando"
+      (click)="enviarConsulta(pregunta)">
+      {{ pregunta }}
+    </button>
+  </div>
+
+  <form class="chat-input" (ngSubmit)="enviarConsulta()">
+    <input
+      type="text"
+      name="consulta"
+      [(ngModel)]="consulta"
+      [ngModelOptions]="{ standalone: true }"
+      [disabled]="consultando"
+      placeholder="Escribe tu pregunta..."
+      aria-label="Escribe tu pregunta">
+    <button type="submit" [disabled]="consultando || !consulta.trim()">Enviar</button>
+  </form>
+</section>

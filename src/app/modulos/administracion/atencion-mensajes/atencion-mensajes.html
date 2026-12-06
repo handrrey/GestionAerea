@@ -1,0 +1,87 @@
+<div class="admin-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">✈</div>
+      <span>Gestión Aérea</span>
+    </div>
+    <ul class="sidebar-menu">
+      <li class="menu-item"><a routerLink="/gestion-vuelos"><span>✈</span> Vuelos</a></li>
+      <li class="menu-item"><a routerLink="/admin/noticias"><span>📢</span> Noticias y Promos</a></li>
+      <li class="menu-item active"><a routerLink="/admin/mensajes"><span>💬</span> Atención de Mensajes</a></li>
+      <li class="menu-item"><a routerLink="/vuelos-realizados"><span>📊</span> Vuelos Realizados</a></li>
+      <li class="menu-item"><a routerLink="/perfil-admin"><span>⚙️</span> Perfil</a></li>
+    </ul>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <h1 class="topbar-title">Atención de Mensajes</h1>
+      <div class="user-profile">
+        <span class="role-badge">{{ usuarioActual?.rol || 'ADMINISTRADOR' }}</span>
+        <span class="user-name">{{ usuarioActual?.nombres || 'Administrador' }} {{ usuarioActual?.apellidos || '' }}</span>
+      </div>
+    </header>
+
+    <section class="dashboard-body">
+      <div class="action-bar">
+        <div>
+          <h2>Consultas de clientes</h2>
+          <p class="subtitle-text">Revisa cada consulta y responde desde esta sección.</p>
+        </div>
+      </div>
+
+      <div class="filters-bar" aria-label="Filtrar mensajes por estado">
+        <button class="pill-btn" [class.active]="filtroEstado === 'TODOS'" (click)="filtroEstado = 'TODOS'">
+          Todos ({{ mensajes.length }})
+        </button>
+        <button class="pill-btn" [class.active]="filtroEstado === 'PENDIENTE'" (click)="filtroEstado = 'PENDIENTE'">
+          Pendientes
+        </button>
+        <button class="pill-btn" [class.active]="filtroEstado === 'RESPONDIDO'" (click)="filtroEstado = 'RESPONDIDO'">
+          Respondidos
+        </button>
+      </div>
+
+      <p *ngIf="mensajeError" class="alert-error" role="alert">{{ mensajeError }}</p>
+      <div class="table-container">
+        <div class="table-header-title">
+          <span>Mensajes recibidos</span>
+          <span class="count-pill">{{ mensajesFiltrados.length }} mensaje(s)</span>
+        </div>
+        <div *ngIf="cargando" class="state-box">🔄 Cargando mensajes...</div>
+        <div *ngIf="!cargando && mensajesFiltrados.length === 0" class="state-box">
+          No hay mensajes para el filtro seleccionado.
+        </div>
+
+        <article class="mensaje-card" *ngFor="let mensaje of mensajesFiltrados">
+          <header class="mensaje-heading">
+            <div>
+              <span class="cliente">{{ mensaje.usuarioNombre }}</span>
+              <h3>{{ mensaje.asunto }}</h3>
+              <time>{{ mensaje.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</time>
+            </div>
+            <span class="status-badge" [ngClass]="mensaje.estado.toLowerCase()">{{ mensaje.estado }}</span>
+          </header>
+          <p class="mensaje-contenido">{{ mensaje.contenido }}</p>
+          <label [for]="'respuesta-' + mensaje.id">Respuesta</label>
+          <textarea
+            [id]="'respuesta-' + mensaje.id"
+            rows="3"
+            [(ngModel)]="respuestas[mensaje.id]"
+            [ngModelOptions]="{ standalone: true }"
+            [placeholder]="mensaje.respuesta || 'Escribe una respuesta para el cliente...'"></textarea>
+          <div class="mensaje-actions">
+            <span *ngIf="mensaje.estado === 'RESPONDIDO'" class="respuesta-guardada">Respuesta guardada</span>
+            <button
+              class="btn-primary"
+              type="button"
+              [disabled]="guardandoId !== null || !(respuestas[mensaje.id] || mensaje.respuesta || '').trim()"
+              (click)="guardarRespuesta(mensaje)">
+              {{ guardandoId === mensaje.id ? 'Guardando...' : 'Guardar respuesta' }}
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>

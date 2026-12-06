@@ -1,0 +1,60 @@
+<div class="soporte-page">
+  <main class="main-card">
+    <header class="header-section">
+      <h1 class="title">💬 Centro de Soporte</h1>
+      <p class="subtitle">Envíanos tus consultas y revisa las respuestas de administración.</p>
+    </header>
+
+    <div *ngIf="mensajeExito" class="alert-bar alert-success" role="status">{{ mensajeExito }}</div>
+    <div *ngIf="mensajeError" class="alert-bar alert-error" role="alert">{{ mensajeError }}</div>
+
+    <form class="consulta-form" [formGroup]="formulario" (ngSubmit)="enviarMensaje()">
+      <h2>Enviar una consulta</h2>
+      <label for="asunto">Asunto</label>
+      <input id="asunto" type="text" formControlName="asunto" maxlength="120" placeholder="¿En qué podemos ayudarte?">
+      <small class="validation-error" *ngIf="formulario.get('asunto')?.touched && formulario.get('asunto')?.hasError('required')">
+        El asunto es obligatorio.
+      </small>
+      <small class="validation-error" *ngIf="formulario.get('asunto')?.touched && formulario.get('asunto')?.hasError('pattern')">
+        El asunto no puede contener solo espacios.
+      </small>
+
+      <label for="contenido">Mensaje</label>
+      <textarea id="contenido" rows="5" formControlName="contenido" maxlength="2000" placeholder="Describe tu consulta"></textarea>
+      <small class="validation-error" *ngIf="formulario.get('contenido')?.touched && formulario.get('contenido')?.hasError('required')">
+        El mensaje es obligatorio.
+      </small>
+      <small class="validation-error" *ngIf="formulario.get('contenido')?.touched && formulario.get('contenido')?.hasError('pattern')">
+        El mensaje no puede contener solo espacios.
+      </small>
+
+      <button class="btn-primary" type="submit" [disabled]="enviando">
+        {{ enviando ? 'Enviando...' : 'Enviar consulta' }}
+      </button>
+    </form>
+
+    <section class="history-section" aria-labelledby="history-title">
+      <h2 id="history-title">Historial de consultas</h2>
+      <div *ngIf="cargando" class="state-box">🔄 Cargando tus consultas...</div>
+      <div *ngIf="!cargando && mensajes.length === 0" class="state-box">
+        Aún no has enviado consultas.
+      </div>
+
+      <article class="mensaje-card" *ngFor="let mensaje of mensajes">
+        <div class="mensaje-heading">
+          <div>
+            <h3>{{ mensaje.asunto }}</h3>
+            <time>{{ mensaje.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</time>
+          </div>
+          <span class="status-badge" [ngClass]="mensaje.estado.toLowerCase()">{{ mensaje.estado }}</span>
+        </div>
+        <p class="mensaje-contenido">{{ mensaje.contenido }}</p>
+        <div class="respuesta" *ngIf="mensaje.respuesta">
+          <strong>Respuesta de administración</strong>
+          <p>{{ mensaje.respuesta }}</p>
+        </div>
+        <p class="sin-respuesta" *ngIf="!mensaje.respuesta">Estamos revisando tu consulta.</p>
+      </article>
+    </section>
+  </main>
+</div>

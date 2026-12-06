@@ -11,6 +11,9 @@
     <li *ngIf="usuarioActual && usuarioActual.rol === 'CLIENTE'">
       <a routerLink="/perfil">Mi Perfil</a>
     </li>
+    <li *ngIf="usuarioActual && usuarioActual.rol === 'CLIENTE'">
+      <a routerLink="/soporte">Soporte</a>
+    </li>
   </ul>
 
   <div class="nav-actions">

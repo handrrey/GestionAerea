@@ -16,6 +16,10 @@ import { CarritoComponent } from './modulos/vuelos/carrito/carrito';
 import { AsignacionSillasComponent } from './modulos/vuelos/asignacion-sillas/asignacion-sillas'; 
 import { VuelosRealizadosComponent } from './modulos/administracion/vuelos-realizados/vuelos-realizados';
 import { CheckInComponent } from './modulos/vuelos/check-in/check-in';
+import { SoporteClienteComponent } from './modulos/usuario/soporte-cliente/soporte-cliente';
+import { AtencionMensajesComponent } from './modulos/administracion/atencion-mensajes/atencion-mensajes';
+import { autenticacionGuard } from './nucleo/guardias/autenticacion-guard';
+import { rolGuard } from './nucleo/guardias/rol-guard';
 
 export const routes: Routes = [
   { path: '', redirectTo: 'home', pathMatch: 'full' },
@@ -35,5 +39,7 @@ export const routes: Routes = [
   { path: 'asignacion-sillas', component: AsignacionSillasComponent },
   { path: 'vuelos-realizados', component: VuelosRealizadosComponent },
   { path: 'check-in', component: CheckInComponent },
+  { path: 'soporte', component: SoporteClienteComponent },
+  { path: 'admin/mensajes', component: AtencionMensajesComponent, canActivate: [autenticacionGuard, rolGuard] },
   { path: '**', redirectTo: 'home' }
 ];
