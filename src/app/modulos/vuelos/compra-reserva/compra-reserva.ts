@@ -31,7 +31,7 @@ export class CompraReservaComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private http = inject(HttpClient);
 
-  private readonly API_USUARIO_URL = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1/usuario';
+  private readonly API_USUARIO_URL = 'https://aplicacion-de-vuelos.onrender.com/appV1/usuario';
 
   Math = Math;
 

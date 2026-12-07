@@ -12,7 +12,7 @@ export interface FiltrosBusqueda {
 
 @Injectable({ providedIn: 'root' })
 export class VuelosService {
-  private API_URL = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1/vuelos';
+  private API_URL = 'https://aplicacion-de-vuelos.onrender.com/appV1/vuelos';
 
   constructor(private http: HttpClient) {}
 

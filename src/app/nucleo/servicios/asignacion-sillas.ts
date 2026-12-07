@@ -8,7 +8,7 @@
     })
     export class SillaService {
     private http = inject(HttpClient);
-    private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
+    private apiUrl = 'https://aplicacion-de-vuelos.onrender.com/appV1';
 
     /**
      * Obtiene la matriz de sillas consultando el endpoint real del vuelo: GET /appV1/vuelos/:id

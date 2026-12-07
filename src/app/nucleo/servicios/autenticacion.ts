@@ -13,7 +13,7 @@ export interface LoginResponse {
   providedIn: 'root'
 })
 export class AutenticacionService {
-  private API_URL = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
+  private API_URL = 'https://aplicacion-de-vuelos.onrender.com/appV1';
   private LLAVE_USUARIOS = 'app_usuarios';
   private LLAVE_USUARIO_ACTUAL = 'app_usuario_actual';
   private LLAVE_TOKEN = 'jwt_token';

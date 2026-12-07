@@ -10,7 +10,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class SoporteService {
   usarMock = false;
-  private readonly API_URL = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1/soporte';
+  private readonly API_URL = 'https://aplicacion-de-vuelos.onrender.com/appV1/soporte';
 
   constructor(private http: HttpClient) {}
 
