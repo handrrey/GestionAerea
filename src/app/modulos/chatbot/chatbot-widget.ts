@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MensajeChat } from '../../nucleo/modelos/soporte.model';
 import { ChatbotService } from '../../nucleo/servicios/chatbot.service';
@@ -12,26 +12,26 @@ import { ChatbotService } from '../../nucleo/servicios/chatbot.service';
   styleUrls: ['./chatbot-widget.css']
 })
 export class ChatbotWidgetComponent {
+  @ViewChild('chatHistory') chatHistory?: ElementRef<HTMLDivElement>;
+
   abierto = false;
   consultando = false;
   consulta = '';
-  mensajes: MensajeChat[] = [{
-    id: 0,
-    mensaje: '¡Hola! Puedo ayudarte con tus vuelos, el check-in y las reservas.',
-    emisor: 'BOT',
-    fecha: new Date().toISOString()
-  }];
-
-  readonly preguntasRapidas = [
-    'Vuelos disponibles',
-    '¿Cómo hacer check-in?',
-    'Políticas de reserva'
-  ];
+  mensajes: MensajeChat[] = [];
+  preguntasRapidas: string[] = [];
 
   constructor(
     private chatbotService: ChatbotService,
     private changeDetector: ChangeDetectorRef
-  ) {}
+  ) {
+    this.preguntasRapidas = [...this.chatbotService.SUGERENCIAS_INICIALES];
+    this.mensajes = [{
+      id: 0,
+      mensaje: this.chatbotService.MENU_PRINCIPAL_TEXTO,
+      emisor: 'BOT',
+      fecha: new Date().toISOString()
+    }];
+  }
 
   enviarConsulta(texto = this.consulta): void {
     const consulta = texto.trim();
@@ -45,12 +45,17 @@ export class ChatbotWidgetComponent {
     }];
     this.consulta = '';
     this.consultando = true;
+    this.scrollAlFinal();
 
     this.chatbotService.responder(consulta).subscribe({
       next: respuesta => {
         this.mensajes = [...this.mensajes, respuesta];
+        if (respuesta.sugerencias && respuesta.sugerencias.length > 0) {
+          this.preguntasRapidas = respuesta.sugerencias;
+        }
         this.consultando = false;
         this.changeDetector.detectChanges();
+        this.scrollAlFinal();
       },
       error: error => {
         console.error('Error al consultar el chatbot:', error);
@@ -62,7 +67,17 @@ export class ChatbotWidgetComponent {
         }];
         this.consultando = false;
         this.changeDetector.detectChanges();
+        this.scrollAlFinal();
       }
     });
+  }
+
+  private scrollAlFinal(): void {
+    setTimeout(() => {
+      const el = this.chatHistory?.nativeElement;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }, 40);
   }
 }

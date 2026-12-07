@@ -16,7 +16,7 @@
     <button type="button" aria-label="Cerrar chat" (click)="abierto = false">×</button>
   </header>
 
-  <div class="chat-history" aria-live="polite">
+  <div class="chat-history" #chatHistory aria-live="polite">
     <div class="chat-message" *ngFor="let mensaje of mensajes" [class.user-message]="mensaje.emisor === 'USUARIO'">
       <p>{{ mensaje.mensaje }}</p>
       <time>{{ mensaje.fecha | date:'HH:mm' }}</time>
@@ -41,7 +41,7 @@
       [(ngModel)]="consulta"
       [ngModelOptions]="{ standalone: true }"
       [disabled]="consultando"
-      placeholder="Escribe tu pregunta..."
+      placeholder="Escribe un número o palabra clave..."
       aria-label="Escribe tu pregunta">
     <button type="submit" [disabled]="consultando || !consulta.trim()">Enviar</button>
   </form>

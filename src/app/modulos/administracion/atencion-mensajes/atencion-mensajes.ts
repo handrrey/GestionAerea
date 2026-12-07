@@ -40,11 +40,6 @@ export class AtencionMensajesComponent implements OnInit, OnDestroy {
     this.suscripcion = this.soporteService.obtenerMensajes().subscribe({
       next: mensajes => {
         this.mensajes = mensajes;
-        for (const mensaje of mensajes) {
-          if (this.respuestas[mensaje.id] === undefined) {
-            this.respuestas[mensaje.id] = mensaje.respuesta;
-          }
-        }
         this.cargando = false;
         this.changeDetector.detectChanges();
       },
@@ -78,15 +73,16 @@ export class AtencionMensajesComponent implements OnInit, OnDestroy {
   }
 
   guardarRespuesta(mensaje: MensajeSoporte): void {
-    const respuesta = (this.respuestas[mensaje.id] || mensaje.respuesta).trim();
-    if (!respuesta || this.guardandoId !== null) return;
+    const nuevaRespuesta = (this.respuestas[mensaje.id] || '').trim();
+    if (!nuevaRespuesta || this.guardandoId !== null) return;
 
     this.guardandoId = mensaje.id;
     this.mensajeError = '';
-    this.soporteService.responderMensaje(mensaje.id, respuesta).subscribe({
-      next: () => {
+    this.soporteService.responderMensaje(mensaje.id, nuevaRespuesta).subscribe({
+      next: (actualizado) => {
         this.guardandoId = null;
-        this.respuestas[mensaje.id] = respuesta;
+        Object.assign(mensaje, actualizado);
+        this.respuestas[mensaje.id] = '';
         this.changeDetector.detectChanges();
       },
       error: error => {

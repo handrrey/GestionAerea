@@ -29,8 +29,8 @@
   right: 0;
   bottom: 72px;
   display: flex;
-  width: min(360px, calc(100vw - 32px));
-  height: min(520px, calc(100vh - 120px));
+  width: min(380px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 110px));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid #D3AFFB;
@@ -43,7 +43,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 15px 17px;
+  padding: 14px 17px;
   background: #521E89;
   color: #FFFFFF;
 }
@@ -78,7 +78,7 @@
 }
 
 .chat-message {
-  max-width: 85%;
+  max-width: 88%;
   align-self: flex-start;
   padding: 10px 12px;
   border: 1px solid #D3AFFB;
@@ -98,7 +98,7 @@
 .chat-message p {
   margin: 0;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
   white-space: pre-wrap;
 }
 
@@ -120,16 +120,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
   padding: 10px 12px 0;
+  background: #FFFFFF;
+  border-top: 1px solid #F3E8FF;
 }
 
 .quick-questions button {
-  padding: 6px 9px;
+  padding: 5px 9px;
   border: 1px solid #D3AFFB;
   border-radius: 14px;
   background: #FFFFFF;
   color: #521E89;
   font-size: 11px;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -140,7 +145,8 @@
 .chat-input {
   display: flex;
   gap: 8px;
-  padding: 12px;
+  padding: 10px 12px 12px;
+  background: #FFFFFF;
 }
 
 .chat-input input {
@@ -150,10 +156,11 @@
   border: 1px solid #D3AFFB;
   border-radius: 8px;
   font: inherit;
+  font-size: 13px;
 }
 
 .chat-input button {
-  padding: 8px 12px;
+  padding: 8px 14px;
   border: 0;
   border-radius: 8px;
   background: #521E89;

@@ -67,27 +67,39 @@
             </div>
             <span class="status-badge" [ngClass]="mensaje.estado.toLowerCase()">{{ mensaje.estado }}</span>
           </header>
+
           <p class="mensaje-contenido">{{ mensaje.contenido }}</p>
-          <label [for]="'respuesta-' + mensaje.id">Respuesta</label>
+
+          <!-- Historial de respuestas ya enviadas (bloqueadas / solo lectura) -->
+          <div *ngIf="mensaje.respuestas && mensaje.respuestas.length > 0"
+               style="display: flex; flex-direction: column; gap: 10px; margin: 12px 0;">
+            <div *ngFor="let resp of mensaje.respuestas"
+                 style="background: #F6F0FC; border-left: 4px solid #763CB4; border-radius: 8px; padding: 10px 14px;">
+              <p style="margin: 0 0 6px 0; color: #1F2937; white-space: pre-line;">{{ resp.contenido }}</p>
+              <small style="color: #521E89; font-weight: 600;">
+                Respondido por: {{ resp.administradorNombre }} · {{ resp.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}
+              </small>
+            </div>
+          </div>
+
+          <label [for]="'respuesta-' + mensaje.id">
+            {{ mensaje.estado === 'RESPONDIDO' ? 'Agregar respuesta adicional' : 'Respuesta' }}
+          </label>
           <textarea
             [id]="'respuesta-' + mensaje.id"
             rows="3"
             [(ngModel)]="respuestas[mensaje.id]"
             [ngModelOptions]="{ standalone: true }"
-            [placeholder]="mensaje.respuesta || 'Escribe una respuesta para el cliente...'"></textarea>
+            [placeholder]="mensaje.estado === 'RESPONDIDO' ? 'Escribe una respuesta adicional para este caso...' : 'Escribe una respuesta para el cliente...'"></textarea>
+
           <div class="mensaje-actions">
-            <span *ngIf="mensaje.estado === 'RESPONDIDO'" class="respuesta-guardada">Respuesta guardada</span>
             <button
               class="btn-primary"
               type="button"
-              [disabled]="guardandoId !== null || !(respuestas[mensaje.id] || mensaje.respuesta || '').trim()"
+              [disabled]="guardandoId !== null || !(respuestas[mensaje.id] || '').trim()"
               (click)="guardarRespuesta(mensaje)">
-              {{ guardandoId === mensaje.id ? 'Guardando...' : 'Guardar respuesta' }}
+              {{ guardandoId === mensaje.id ? 'Guardando...' : (mensaje.estado === 'RESPONDIDO' ? 'Agregar respuesta' : 'Guardar respuesta') }}
             </button>
-          </div>
-          <div class="respuesta-guardada" *ngIf="mensaje.estado === 'RESPONDIDO'">
-            <span>Respondido por: {{ mensaje.administradorNombre || 'Administración' }}</span>
-            <time *ngIf="mensaje.fechaRespuesta">{{ mensaje.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
           </div>
         </article>
       </div>

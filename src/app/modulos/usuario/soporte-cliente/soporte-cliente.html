@@ -49,15 +49,32 @@
           <span class="status-badge" [ngClass]="mensaje.estado.toLowerCase()">{{ mensaje.estado }}</span>
         </div>
         <p class="mensaje-contenido">{{ mensaje.contenido }}</p>
-        <div class="respuesta" *ngIf="mensaje.respuesta">
-          <strong>Respuesta de administración</strong>
-          <p>{{ mensaje.respuesta }}</p>
-          <div class="respuesta-meta" *ngIf="mensaje.estado === 'RESPONDIDO'">
-            <span>Respondido por: {{ mensaje.administradorNombre || 'Administración' }}</span>
-            <time *ngIf="mensaje.fechaRespuesta">{{ mensaje.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
+
+        <div *ngIf="mensaje.respuestas && mensaje.respuestas.length > 0; else unicaRespuesta">
+          <div class="respuesta" *ngFor="let resp of mensaje.respuestas" style="margin-top: 10px;">
+            <strong>Respuesta de administración</strong>
+            <p>{{ resp.contenido }}</p>
+            <div class="respuesta-meta">
+              <span>Respondido por: {{ resp.administradorNombre || 'Administración' }}</span>
+              <time *ngIf="resp.fechaRespuesta">{{ resp.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
+            </div>
           </div>
         </div>
-        <p class="sin-respuesta" *ngIf="!mensaje.respuesta">Estamos revisando tu consulta.</p>
+
+        <ng-template #unicaRespuesta>
+          <div class="respuesta" *ngIf="mensaje.respuesta">
+            <strong>Respuesta de administración</strong>
+            <p>{{ mensaje.respuesta }}</p>
+            <div class="respuesta-meta" *ngIf="mensaje.estado === 'RESPONDIDO'">
+              <span>Respondido por: {{ mensaje.administradorNombre || 'Administración' }}</span>
+              <time *ngIf="mensaje.fechaRespuesta">{{ mensaje.fechaRespuesta | date:'dd/MM/yyyy HH:mm' }}</time>
+            </div>
+          </div>
+        </ng-template>
+
+        <p class="sin-respuesta" *ngIf="!mensaje.respuesta && (!mensaje.respuestas || mensaje.respuestas.length === 0)">
+          Estamos revisando tu consulta.
+        </p>
       </article>
     </section>
   </main>
