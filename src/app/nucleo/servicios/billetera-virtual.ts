@@ -8,7 +8,7 @@ import { EstadoBilletera, Tarjeta, Transaccion } from '../modelos/billetera-virt
 })
 export class BilleteraService {
 
-  private apiUrl = 'http://localhost:3000/appV1';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
 
   constructor(private http: HttpClient) {}
 

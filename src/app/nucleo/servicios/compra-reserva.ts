@@ -8,7 +8,7 @@ import { CompraReserva } from '../modelos/compra-reserva.model';
 })
 export class CompraReservaService {
 
-  private apiUrl = 'http://localhost:3000/appV1/compra-reserva';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1/compra-reserva';
 
   constructor(private http: HttpClient) {}
 

@@ -24,7 +24,7 @@ export class VuelosRealizadosComponent implements OnInit {
   filtroBusqueda: string = '';
   filtroTipo: 'TODOS' | 'NACIONAL' | 'INTERNACIONAL' = 'TODOS';
 
-  private apiUrl = 'http://localhost:3000/appV1';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
 
   constructor(
     private authService: AutenticacionService,

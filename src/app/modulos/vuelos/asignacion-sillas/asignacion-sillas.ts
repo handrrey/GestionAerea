@@ -44,7 +44,7 @@ export class AsignacionSillasComponent implements OnInit {
   private vuelosService = inject(VuelosService);
   private http = inject(HttpClient);
 
-  private apiReservaUrl = 'http://localhost:3000/appV1/compra-reserva';
+  private apiReservaUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1/compra-reserva';
 
   idVueloReal: number = 0;
   idReservaReal: number = 0;

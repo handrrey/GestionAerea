@@ -21,7 +21,7 @@ export class GestionAdministradoresComponent implements OnInit {
   usuarioActual: Usuario | null = null;
   mensajeErrorFormulario: string = '';
 
-  private apiUrl = 'http://localhost:3000/appV1';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
 
   nuevoAdmin: Partial<Usuario> = {
     cc: 0,

@@ -23,7 +23,7 @@ export class GestionVuelosComponent implements OnInit, OnDestroy {
 
   usuarioActual: Usuario | null = null;
   vuelos: Vuelo[] = [];
-  private apiUrl = 'http://localhost:3000/appV1';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
   
   ciudadesOrigen: string[] = [
     'Pereira (PEI)', 'Bogotá (BOG)', 'Medellín (MDE)', 'Cali (CLO)', 'Cartagena (CTG)'

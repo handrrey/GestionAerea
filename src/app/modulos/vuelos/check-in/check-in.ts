@@ -23,7 +23,7 @@ export class CheckInComponent implements OnInit {
   private vuelosService = inject(VuelosService);
   private cdr = inject(ChangeDetectorRef);
 
-  private apiUrl = 'http://localhost:3000/appV1';
+  private apiUrl = '[https://aplicacion-de-vuelos.onrender.com](https://aplicacion-de-vuelos.onrender.com)/appV1';
 
   // Modalidades: 'RAPIDA' (búsqueda manual por código/DNI) | 'SISTEMA' (autocompletado usuario logueado)
   modalidad: 'RAPIDA' | 'SISTEMA' = 'RAPIDA';
